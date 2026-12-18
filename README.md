@@ -1,42 +1,70 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Slipstream
 
-# Tiny Tapeout Verilog Project Template
+**A programmable protocol chip that can change a message while it is still passing through, and keep its checksum honest.**
 
-- [Read the documentation for project](docs/info.md)
+- **Live rewriting at 10 Mbit/s Ethernet speed**, adding 0.2 us. Collecting and resending the shortest frame takes 57.6 us.
+- **Proved for every program you can load:** a good frame stays good and a damaged frame stays damaged. A firmware bug can lose a frame, but it cannot forge one.
+- **Speaks 12 protocols from firmware**, plus 8 more picked by a draw after the hardware was frozen. None of the 8 needed a hardware change.
 
-## What is Tiny Tapeout?
+Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles, 60 MHz.
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+> **Not yet done:** nothing has run on silicon or an FPGA board. All results come from simulation, proof and layout analysis.
 
-To learn more and get started, visit https://tinytapeout.com.
+**Start with the [write-up](docs/WRITEUP.md).** It takes about five minutes.
 
-## Set up your Verilog project
+## See it work
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+You need Python 3.11, Icarus Verilog, and `pip install -r test/requirements.txt`. From `test/`:
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+```sh
+make COCOTB_TEST_MODULES=test_eth COCOTB_TEST_FILTER=rewrite
+```
 
-## Enable GitHub actions to build the results page
+Four Ethernet frames go in. The log shows which checksums were valid before and after, and the delay through the chip. Frame 2 is sent damaged and stays damaged:
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+```text
+frame 0: 106 bytes, FCS in True out True
+frame 1: 76 bytes, FCS in True out True
+frame 2: 106 bytes, FCS in False out False
+frame 3: 64 bytes, FCS in True out True
+delay through the chip: 12 clocks = 200 ns = 2.00 bit times
+```
 
-## Resources
+## Write a program
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+A complete UART transmitter:
 
-## What next?
+```asm
+.pin tx uo2
+.thread 0
+        pin tx=1
+        cfg phase, 8
+        cfg period, 520             ; 60 MHz / 115200
+send:   pop r0                      ; wait for a byte from the host
+        trst                        ; start the bit clock
+        pin.t tx=0                  ; start bit, exactly on a tick
+        lc 8
+bit:    pin.t tx=out(r0), sh, loop bit
+        pin.t tx=1                  ; stop bit
+        nop.t
+        jmp send
+```
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+Assemble with `python sw/ssasm.py prog.s -l -o prog.hex`. Examples are in [firmware/](firmware/) and [heldout/](heldout/).
+
+## Documents
+
+| | |
+|---|---|
+| [Write-up](docs/WRITEUP.md) | The idea, the guarantee, the limits |
+| [Specification](docs/SPEC.md) | Instructions, registers, exact timing |
+| [Verification](docs/VERIFICATION.md) | Every claim, its check and the command to repeat it |
+| [Physical design](docs/PHYSICAL.md) | Layout, timing, power |
+| [Journal](docs/JOURNAL.md) | What went wrong and what changed |
+| [AI use](docs/AI.md) | What AI did, and the steps taken against its mistakes |
+
+Run every check with `scripts/check_all.sh` (Linux, with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
+
+## Licence
+
+Apache-2.0. The SRAM models and the files in `macro/` come from IHP's open PDK, also Apache-2.0.

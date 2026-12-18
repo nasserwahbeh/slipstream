@@ -1,11 +1,23 @@
 ## How it works
 
-See the repository write-up.
+Slipstream runs up to four small programs at once. Each program drives and reads pins with timing exact to one clock, so protocols such as UART, SPI and I2C are firmware rather than fixed hardware. Two lanes handle fast bit streams. A lane can sit between two devices, change chosen bits of a message while it passes, and correct its checksum (CRC) on the way. A frame that arrives damaged also leaves damaged.
 
 ## How to test
 
-See the repository write-up.
+1. Select the design, set the clock to 60 MHz and reset it.
+2. Over SPI (mode 0, up to 7 MHz), read register 3. Send the bytes `20 03 00`, then read 16 bits. The answer is `0x5353`.
+3. Load a program. Write its words to space 0, the start addresses to registers 4-7 and the allowed pins to registers 8-11. Then write the run bits to register 0.
+
+For a first program use `firmware/uart.s`: bytes written to queue 0 come out on `uo[2]` at 115200 baud.
+
+Programs are lost when the design is deselected, because it is powered down. Load them again after selecting it.
+
+`docs/SPEC.md` in the repository has the full SPI format and instruction set.
 
 ## External hardware
 
-None for the digital demos.
+- **UART, SPI, JTAG, WS2812:** none.
+- **I2C, 1-Wire, SWD, PS/2:** pull-up resistors on the `uio` pins used.
+- **Low-speed USB:** 1.5 kOhm pull-up on D- at the device, 27 Ohm in series with each line.
+- **10BASE-T:** transformer, line driver and a comparator on the receive pair.
+- **CAN and LIN:** a transceiver.

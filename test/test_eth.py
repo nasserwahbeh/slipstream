@@ -78,3 +78,12 @@ async def port(dut):
         x = bytearray(frame(bytes(range(n)))); x[40] ^= flip; await play(b, [bytes(x)], ppm=100, jitter=8)
         r = (await b.pop(1))[0]; assert r & 0x7FFF == len(x) and r >> 15 == flip, hex(r)
         m = await b.rd(1, 512, (len(x) + 1) // 2); assert b''.join(v.to_bytes(2, 'little') for v in m)[:len(x)] == bytes(x)
+
+@cocotb.test()
+async def tail_delay(dut):
+    """Measure the delay of tail mode the same way as for position mode: the shift that best aligns output with input."""
+    b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_tail'); R = random.Random(2)
+    r = bytes(R.randrange(256) for _ in range(300)); got, s, n0, st = await play(b, [r + zlib.crc32(r).to_bytes(4, 'little')]); assert fcs_ok(got[0])
+    inp = b.inlog[n0:]; lo = int(st[0] / TCK) - n0 + 6000; score = lambda d: sum(inp[i] == s[i + d] for i in range(lo, lo + 4000))
+    best = max(range(0, 400), key=score); assert score(best) > 3600
+    dut._log.info(f'tail mode delay {best} clocks = {best * TCK:.0f} ns = {best * TCK / 100:.1f} bit times'); assert best * TCK < 4300
