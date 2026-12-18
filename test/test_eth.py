@@ -36,8 +36,12 @@ async def rewrite(dut):
         assert len(g) == len(f) and fcs_ok(g) == fcs_ok(f)
         assert g[:-4] == (f if i == 1 else want(f))[:-4]
     assert got[1] == sent[1]
-    # delay: last edge of the input against last mid-cell edge of the output
-    first = next(i for i in range(1, len(s)) if s[i] != s[i - 1])
+    # delay: shift that best lines up the untouched frame's input waveform with its output, in ns
+    lo, hi = int((st[1] / TCK) - n0) + 60, int((st[1] + 60000) / TCK) - n0
+    inp = [x for x in b.inlog[n0:]]
+    best = max(range(0, 60), key=lambda d: sum(inp[i] == s[i + d] for i in range(lo, hi)))
+    dut._log.info(f'delay through the chip: {best} clocks = {best * TCK:.0f} ns = {best * TCK / 100:.2f} bit times')
+    assert best * TCK < 250
     dut._log.info(f'host sees status {await b.pop(4)}')
 
 @cocotb.test()

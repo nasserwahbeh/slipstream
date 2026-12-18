@@ -119,7 +119,7 @@ MODE: 0 enable, 1 async (else Manchester), 2 retime, 3 tail, 4 source is the byt
 
 MODE, PINS, PER, PFRAC, GAP, SOF, LAG, POLY and WIDTH cannot change while a frame is active.
 
-**Manchester source.** 1 is low then high. Edges closer than PER - PER/4 clocks to the last accepted edge are cell boundaries and ignored. Until four good intervals are seen, every edge restarts the search. A frame ends when PER + PER/2 + 1 clocks pass with no accepted edge.
+**Manchester source.** 1 is low then high. The pin is sampled on both clock edges. The lane tracks the middle of each cell with a phase counter in quarter clocks. An edge from PER/4 before to 3 clocks after the expected middle is taken as the mid-cell edge and moves the phase by an eighth of its error; other edges are cell boundaries and ignored. The bit is the level after the edge, decided 3 clocks after mid-cell, so input jitter does not reach the output. Locking needs four good intervals. A cell without a mid-cell edge ends the frame.
 
 **Async source.** A falling edge starts a character; bits are sampled mid-cell. The frame ends after GAP idle clocks.
 

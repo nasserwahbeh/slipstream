@@ -6,3 +6,18 @@ Newest last. Every entry says what was expected, what happened, and what changed
 1. **My pitch had a hole.** Ethernet does not say where the checksum starts until the frame has ended, so "under two bits of delay" cannot work blindly. *Change:* the checksum correction can be released at **any** position after the edits (known from a length field, or inside padding), and a *tail* mode holds the last 38 bits when the length is unknown. Delay figures must always name the mode.
 2. **Failure must be safe.** If firmware never releases the correction, the output frame differs from a valid one by exactly the pending correction, which is non-zero, so the receiver rejects it. This is now part of the property to prove.
 3. **SRAM timing read from the PDK:** 6.7 ns clock-to-output at the slow corner for 512x32, 7.4 ns for 1024x16. Fits 16.67 ns only if it is registered at once. *Change:* four-stage, four-thread pipeline.
+4. **Found by self-review, not by a test:** the host port prefetched the next queue word and so discarded an entry the host never read. An entry is now taken only when the host starts clocking it out.
+5. **Core:** 600 random programs x 4,000 clocks match the reference model on every register, flag and pin. The first run had 3 of 64 mismatches, all from the test harness letting thread 0 reach lane instructions that the model does not cover.
+6. **Live Ethernet rewrite worked on the first run** through the real top level: edited frames valid, a damaged frame stayed damaged, other ports untouched.
+7. **Stress test failed and was right to:** clock recovery measured each edge from the previous one, which doubles jitter. With 16.7 ns sampling almost no margin was left. *Change:* a first-order phase-locked loop in quarter clocks. Cost: up to 2 clocks of extra delay.
+8. **PLL tuning done by measurement, not taste.** Good frames out of 24 at each edge jitter:
+
+   | Method | 5 ns | 9 ns | 12 ns | 14 ns |
+   |---|---|---|---|---|
+   | Edge to edge (first version) | 21 | 19 | 0 | - |
+   | PLL, one sample per clock, rounding fixed | 24 | 23 | 0 | 0 |
+   | PLL, both clock edges (chosen) | 24 | 24 | 24 | 24 |
+
+   The first PLL was *worse* than no PLL in one drift direction, because the phase correction rounded down instead of to nearest.
+9. **Delay corrected: 200 ns, 2.0 bit times**, measured by correlating input and output at the pads in simulation. The research report estimated 1.4 bits before the design existed. Use the measured number.
+10. **First synthesis rejected the RTL:** one loop variable shared by four always blocks gave conflicting drivers. Simulation and Verilator had both accepted it. *Change:* `scripts/lint.sh` now also runs Yosys `check -assert`.

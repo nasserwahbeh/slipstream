@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pin-level test bench. One coroutine steps every clock: it reads the pads, runs the device models,
 and drives the inputs. Device models and decoders here know nothing about the chip's insides."""
-import os, sys
+import os, pathlib, sys
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
@@ -18,7 +18,7 @@ class Bench:
         s.dut, s.n, s.dev, s.rec = dut, 0, [], None
         s.ui, s.ext = 0b100, {}                       # host pins; pad -> driven value
         s.pull = 0xFF                                 # uio pads are pulled up
-        s.pads, s.uo, s.fight = 0xFF, 0, 0
+        s.pads, s.uo, s.fight, s.inlog = 0xFF, 0, 0, []
 
     async def up(s):
         d = s.dut; d.ena.value = 1; d.rst_n.value = 0; d.ui_in.value = s.ui; d.uio_in.value = 0xFF
@@ -29,6 +29,11 @@ class Bench:
     async def _run(s):
         d = s.dut
         while True:
+            await RisingEdge(d.clk)
+            for f in s.dev:
+                if hasattr(f, 'half'):                # inputs with sub-clock timing also move here
+                    p, v = f.half(s); s.ext[p] = v
+                    if p >= 8: s.ui = s.ui & ~(1 << (p - 5)) | v << (p - 5); d.ui_in.value = s.ui
             await FallingEdge(d.clk)
             oe, o, uo = I(d.uio_oe.value), I(d.uio_out.value), I(d.uo_out.value)
             ext = s.ext; em = ev = 0
@@ -43,7 +48,7 @@ class Bench:
                 if p >= 8: s.ui = s.ui & ~(1 << (p - 5)) | (v or 0) << (p - 5)
             d.uio_in.value = s.pads; d.ui_in.value = s.ui
             if s.rec is not None: s.rec.append(s.pads | (uo >> 2) << 8)
-            s.n += 1
+            s.inlog.append(s.ext.get(8, 0)); s.n += 1
     od = 0
 
     async def clk(s, n): await ClockCycles(s.dut.clk, n)
@@ -73,7 +78,7 @@ class Bench:
         return [v >> 16 * (n - 1 - i) & 0xFFFF for i in range(n)]
 
     async def load(s, name, run=None, mask=None, lown=0, **defs):
-        src = open(os.path.join(FW, name + '.s'), encoding='utf8').read() if not name.startswith('\n') else name
+        src = name if name.startswith('\n') else pathlib.Path(FW, name + '.s').read_text(encoding='utf8')
         p = assemble(src, defs)
         await s.wr(0, 0, [h for w in p.words for h in (w & 0xFFFF, w >> 16)])
         await s.wr(2, 4, [p.entry.get(t, 0) for t in range(4)])
@@ -108,25 +113,28 @@ def manchester_edges(bits, t0, bit=100.0, idle=1):
 class Wave:
     """Plays edges on a pad. Edge times are absolute ns, so they need not align with the chip's clock."""
     def __init__(s, pin, edges, idle=1): s.pin, s.e, s.i, s.v = pin, sorted(edges), 0, idle
-    def __call__(s, b):
-        t = b.n * TCK
+    def at(s, t):
         while s.i < len(s.e) and s.e[s.i][0] <= t: s.v = s.e[s.i][1]; s.i += 1
-        b.ext[s.pin] = s.v
+        return s.v
+    def __call__(s, b): b.ext[s.pin] = s.at(b.n * TCK)
+    def half(s, b): return s.pin, s.at((b.n - .5) * TCK)
 
 def decode_manchester(samples, bit=100.0):
-    """Recover bits from per-clock samples by integrating each half cell against an ideal clock that is
-    re-aligned on every mid-cell edge. Returns a list of frames (bit lists)."""
+    """Recover bits from per-clock samples. Tracks the expected mid-cell time in floating point ns and takes the
+    edge nearest to it. Returns a list of frames (bit lists)."""
     e = [(i * TCK, samples[i]) for i in range(1, len(samples)) if samples[i] != samples[i - 1]]
-    frames, cur, last = [], [], None
-    for t, v in e:
-        if last is None: cur, last = [v], t; continue
-        d = t - last
-        if d > 1.6 * bit:
-            if len(cur) > 20: frames.append(cur)
-            cur, last = [v], t
-        elif d > 0.74 * bit: cur.append(v); last = t
-    if len(cur) > 20: frames.append(cur)
-    return frames
+    frames, cur, ref, i = [], [], None, 0
+    while i < len(e):
+        t, v = e[i]
+        if ref is None: cur, ref = [v], t
+        elif t - ref > 1.45 * bit:
+            frames.append(cur); cur, ref = [v], t
+        elif t - ref > 0.72 * bit:
+            cur.append(v); ref = ref + bit + (t - ref - bit) * (1 if len(cur) < 8 else 0.25)
+        elif len(cur) < 8: cur, ref = [v], t
+        i += 1
+    frames.append(cur)
+    return [f for f in frames if len(f) > 20]
 
 def bits_lsb(data): return [b >> i & 1 for b in data for i in range(8)]
 def to_bytes(bits): return bytes(sum(bits[i + j] << j for j in range(8)) for i in range(0, len(bits) - 7, 8))

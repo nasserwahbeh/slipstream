@@ -42,7 +42,7 @@ module ss_core (
     output wire [17:0]  h_out,
     output wire [3:0]   h_outn
 );
-  integer i;
+  integer ir, iw, it, iq;       // one loop variable per block
   genvar g;
 
   // ------------------------------------------------------------------ inputs
@@ -50,6 +50,11 @@ module ss_core (
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin s1 <= 0; s2 <= 0; s3 <= 0; end
     else begin s1 <= pin_i; s2 <= s1; s3 <= s2; end
+  // second sample on the falling edge, for the lanes: half_i is the pad half a clock before s2
+  reg [12:0] n1, n2, n3;
+  always @(negedge clk or negedge rst_n) if (!rst_n) n1 <= 0; else n1 <= pin_i;
+  always @(posedge clk or negedge rst_n) if (!rst_n) begin n2 <= 0; n3 <= 0; end else begin n2 <= n1; n3 <= n2; end
+  wire [15:0] half_i = {3'b0, n3};
   wire [15:0] in16 = {3'b0, s2};
   wire [15:0] pv16 = {3'b0, s3};
 
@@ -166,11 +171,11 @@ module ss_core (
   wire lput_go = ex && op_lput && lown_s;
   wire lget_go = ex && op_lget && lown_s;
 
-  ss_lane lane0 (.clk(clk), .rst_n(rst_n), .pins(in16), .cfg_we(lcfg0), .cfg_off(cidx[3:0]), .cfg_d(cfg_v),
+  ss_lane lane0 (.clk(clk), .rst_n(rst_n), .pins(in16), .pinsn(half_i), .cfg_we(lcfg0), .cfg_off(cidx[3:0]), .cfg_d(cfg_v),
     .get_off(gidx[3:0]), .get_d(lq0), .lput(lput_go && !lsel), .lput_d(xb[7:0]), .lput_rdy(lp_rdy[0]),
     .lget(lget_go && !lsel), .lget_d(lg_d0), .lget_vld(lg_v[0]), .active_o(l_act[0]),
     .drv(l_drv[0]), .opin(l_op0), .oval(l_ov[0]), .apin(l_ap0), .adrv(l_adrv[0]), .aval(l_av[0]));
-  ss_lane lane1 (.clk(clk), .rst_n(rst_n), .pins(in16), .cfg_we(lcfg1), .cfg_off(cidx[3:0]), .cfg_d(cfg_v),
+  ss_lane lane1 (.clk(clk), .rst_n(rst_n), .pins(in16), .pinsn(half_i), .cfg_we(lcfg1), .cfg_off(cidx[3:0]), .cfg_d(cfg_v),
     .get_off(gidx[3:0]), .get_d(lq1), .lput(lput_go && lsel), .lput_d(xb[7:0]), .lput_rdy(lp_rdy[1]),
     .lget(lget_go && lsel), .lget_d(lg_d1), .lget_vld(lg_v[1]), .active_o(l_act[1]),
     .drv(l_drv[1]), .opin(l_op1), .oval(l_ov[1]), .apin(l_ap1), .adrv(l_adrv[1]), .aval(l_av[1]));
@@ -217,7 +222,7 @@ module ss_core (
       4'd10: begin ar = {xa[14:0], fc[t]}; ac = xa[15]; end
       4'd11: begin ar = {fc[t], xa[15:1]}; ac = xa[0]; end
       4'd12: ar = {bb[7:0], bb[15:8]};
-      4'd15: for (i = 0; i < 16; i = i + 1) ar[i] = bb[15 - i];
+      4'd15: for (ir = 0; ir < 16; ir = ir + 1) ar[ir] = bb[15 - ir];
     endcase
   end
   wire alu_wr = (f != 4'd8 && f != 4'd13);
@@ -316,7 +321,7 @@ module ss_core (
     endcase
   end
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) for (i = 0; i < 32; i = i + 1) rf[i] <= 16'd0;
+    if (!rst_n) for (iw = 0; iw < 32; iw = iw + 1) rf[iw] <= 16'd0;
     else if (we) rf[{t, wa}] <= wd;
 
   wire iss = ex && op_pin;
@@ -326,7 +331,7 @@ module ss_core (
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
       run <= 0; fz <= 0; fc <= 0; ldp <= 0; f_ill <= 0; irq <= 0;
-      for (i = 0; i < 4; i = i + 1) begin pc[i] <= 0; lc[i] <= 0; wc[i] <= 0; end
+      for (it = 0; it < 4; it = it + 1) begin pc[it] <= 0; lc[it] <= 0; wc[it] <= 0; end
     end else begin
       if (h_irqclr) irq <= 1'b0;
       if (misc && sub == 4'd3) irq <= 1'b1;
@@ -346,11 +351,11 @@ module ss_core (
         if (halt) run[t] <= 1'b0;
         else if (done) pc[t] <= pcn;
       end
-      for (i = 0; i < 4; i = i + 1) begin
-        if (h_stop[i]) run[i] <= 1'b0;
-        if (h_start[i]) begin
-          run[i] <= 1'b1; pc[i] <= h_entry[9*i +: 9]; ldp[i] <= 0; wc[i] <= 0; lc[i] <= 0;
-          fz[i] <= 0; fc[i] <= 0; f_ill[i] <= 0;
+      for (it = 0; it < 4; it = it + 1) begin
+        if (h_stop[it]) run[it] <= 1'b0;
+        if (h_start[it]) begin
+          run[it] <= 1'b1; pc[it] <= h_entry[9*it +: 9]; ldp[it] <= 0; wc[it] <= 0; lc[it] <= 0;
+          fz[it] <= 0; fc[it] <= 0; f_ill[it] <= 0;
         end
       end
     end
@@ -486,17 +491,17 @@ module ss_core (
   // ------------------------------------------------------------------- queues
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
-      for (i = 0; i < 16; i = i + 1) q[i] <= 0;
-      for (i = 0; i < 4; i = i + 1) begin qw[i] <= 0; qr[i] <= 0; qn[i] <= 0; end
-      for (i = 0; i < 8; i = i + 1) oq[i] <= 0;
+      for (iq = 0; iq < 16; iq = iq + 1) q[iq] <= 0;
+      for (iq = 0; iq < 4; iq = iq + 1) begin qw[iq] <= 0; qr[iq] <= 0; qn[iq] <= 0; end
+      for (iq = 0; iq < 8; iq = iq + 1) oq[iq] <= 0;
       ow <= 0; orp <= 0; on <= 0;
     end else begin
       if (push_q) begin q[{pdst[1:0], qw[pdst[1:0]]}] <= xb; qw[pdst[1:0]] <= qw[pdst[1:0]] + 2'd1; end
       else if (hpush_go) begin q[{h_push_t, qw[h_push_t]}] <= h_push_d; qw[h_push_t] <= qw[h_push_t] + 2'd1; end
       if (pop_q) qr[t] <= qr[t] + 2'd1;
-      for (i = 0; i < 4; i = i + 1)
-        qn[i] <= qn[i] + {2'b0, (push_q && pdst[1:0] == i[1:0]) || (hpush_go && h_push_t == i[1:0])}
-                       - {2'b0, pop_q && t == i[1:0]};
+      for (iq = 0; iq < 4; iq = iq + 1)
+        qn[iq] <= qn[iq] + {2'b0, (push_q && pdst[1:0] == iq[1:0]) || (hpush_go && h_push_t == iq[1:0])}
+                       - {2'b0, pop_q && t == iq[1:0]};
       if (push_o) begin oq[ow] <= {t, xb}; ow <= ow + 3'd1; end
       if (h_pop && on != 4'd0) orp <= orp + 3'd1;
       on <= on + {3'b0, push_o} - {3'b0, h_pop && on != 4'd0};

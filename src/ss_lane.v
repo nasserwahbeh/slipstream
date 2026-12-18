@@ -7,6 +7,7 @@ module ss_lane (
     input  wire        clk,
     input  wire        rst_n,
     input  wire [15:0] pins,       // synchronised inputs, 13..15 read 0
+    input  wire [15:0] pinsn,      // the same pins half a clock earlier
     // thread side (already qualified with ownership)
     input  wire        cfg_we,
     input  wire [3:0]  cfg_off,
@@ -88,15 +89,29 @@ module ss_lane (
 
   reg        on;          // manchester: searching/locked, async: inside a character, tx: frame running
   reg [2:0]  good;
-  reg [15:0] icnt;        // clocks since the last accepted edge, or idle clocks
+  reg [15:0] icnt;        // manchester: phase in quarter clocks, mid-cell expected at 4*per. async: idle clocks
+  reg        got, gbit;   // a mid-cell edge was seen in this cell, and the level after it
   reg [15:0] tmr;         // cell timer (async, tx)
   reg [7:0]  tfrac;
   reg [3:0]  sidx;        // symbol index inside a character or byte
   reg        ended;
 
-  wire [15:0] thr = per - {2'b0, per[15:2]};
-  wire [15:0] lim = per + {1'b0, per[15:1]} + 16'd1;
+  // Manchester clock recovery, phase in quarter clocks. The input is sampled on both clock edges, so an edge is
+  // placed to half a clock. An edge from 1/4 cell before to 3 clocks after the expected mid-cell is a mid-cell edge
+  // and pulls the phase an eighth of its error. The bit is decided 3 clocks after mid-cell.
   wire        locked = (good == 3'd4);
+  wire [15:0] cell4 = {per[13:0], 2'b0};
+  wire [15:0] thr = cell4 - per;
+  wire [15:0] lim = cell4 + {per[14:0], 1'b0};            // while searching: no edge for 1.5 cells
+  wire        xh = pinsn[pinr[3:0]] ^ mode[7];
+  wire        firsth = edg && (xh == x);                  // it happened in the first half of the clock
+  wire [15:0] ecnt = icnt - {14'b0, firsth, 1'b0};        // phase at the edge
+  wire [15:0] e0 = 16'd4 + {14'b0, firsth, 1'b0};         // phase one clock after an edge taken as zero
+  wire signed [16:0] perr = $signed({1'b0, ecnt}) - $signed({1'b0, cell4}) + 17'sd4;
+  wire signed [16:0] pull = perr >>> 3;
+  wire        in_win = (ecnt >= thr) && (ecnt < cell4 + 16'd12);
+  wire        decide = locked && (icnt >= cell4 + 16'd12);
+  wire        hit = locked && edg && in_win && !got && !decide;
   wire        tmr0 = (tmr <= 16'd1);
   wire [8:0]  fsum = {1'b0, tfrac} + {1'b0, pfrac};
   wire [15:0] per_n = per + {15'b0, fsum[8]};
@@ -151,8 +166,9 @@ module ss_lane (
         end
         if (tx_load_pt && !tx_have && !chk_more && (fend || (!m_async && tx_next))) src_end = active;
       end else if (!m_async) begin
-        if (on && edg && icnt >= thr && locked) begin src_v = 1'b1; src_k = K_COV; end
-        if (on && icnt >= lim && locked) src_end = 1'b1;
+        src_b = gbit; src_k = K_COV;
+        src_v = on && decide && got;
+        src_end = on && decide && !got;
       end else begin
         if (on && tmr0) begin
           src_v = !(sidx == 4'd0 && x);
@@ -166,14 +182,15 @@ module ss_lane (
 
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
-      xp <= 1'b1; on <= 0; good <= 0; icnt <= 0; tmr <= 0; tfrac <= 0; sidx <= 0;
+      xp <= 1'b1; on <= 0; good <= 0; icnt <= 0; got <= 0; gbit <= 0; tmr <= 0; tfrac <= 0; sidx <= 0;
       tb0 <= 0; tb1 <= 0; tbn <= 0; tsh <= 0; fend <= 0; fend_crc <= 0; tx_chk <= 0;
       chk_left <= 0; tpar <= 0;
       sy_v <= 0; sy_b <= 0; sy_k <= 0; end_in <= 0;
     end else begin
       xp <= x;
       sy_v <= src_v && !clr; sy_b <= src_b; sy_k <= src_k; end_in <= src_end && !clr;
-      if (icnt != 16'hFFFF) icnt <= icnt + 16'd1;
+      if (m_async || m_tx) begin if (icnt != 16'hFFFF) icnt <= icnt + 16'd1; end
+      else if (icnt < 16'hFFF0) icnt <= icnt + 16'd4;
 
       if (clr || !m_en) begin
         on <= 0; good <= 0; icnt <= 0; sidx <= 0; tfrac <= 0; fend <= 0; tx_chk <= 0;
@@ -201,11 +218,19 @@ module ss_lane (
           if (tx_start) begin tmr <= per; sidx <= 4'd0; end
         end
       end else if (!m_async) begin
-        if (edg) begin
-          if (!on) begin on <= 1'b1; good <= 3'd0; icnt <= 16'd1; end
-          else if (icnt >= thr) begin icnt <= 16'd1; if (!locked) good <= good + 3'd1; end
-          else if (!locked) begin good <= 3'd0; icnt <= 16'd1; end
-        end else if (on && icnt >= lim) begin on <= 1'b0; good <= 3'd0; end
+        if (!on) begin
+          if (edg) begin on <= 1'b1; good <= 3'd0; icnt <= e0; got <= 1'b0; end
+        end else if (!locked) begin
+          if (edg) begin
+            good <= in_win ? good + 3'd1 : 3'd0;
+            icnt <= (in_win && good == 3'd3) ? cell4 + e0 : e0;
+            got <= in_win && (good == 3'd3); gbit <= x;
+          end else if (icnt >= lim) on <= 1'b0;
+        end else if (decide) begin
+          icnt <= icnt - cell4 + 16'd4; got <= 1'b0;      // no mid-cell edge: src_end ends the frame
+        end else if (hit) begin
+          got <= 1'b1; gbit <= x; icnt <= icnt + 16'd4 - pull[15:0];
+        end
       end else begin
         if (!on) begin
           if (!x && xp) begin
@@ -442,5 +467,5 @@ module ss_lane (
   assign oval = (gated ? (ov && en) : ov) ^ mode[8];
   assign aval = gated ? (!ov && en) ^ mode[8] : en;
 
-  wire _unused = &{1'b0, sh8[7], tap_sh[0], eoff[13:3]};
+  wire _unused = &{1'b0, pull[16], sh8[7], tap_sh[0], eoff[13:3]};
 endmodule
