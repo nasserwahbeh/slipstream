@@ -22,3 +22,4 @@ results.xml
 build/
 tt/
 build/
+test/gate_level_netlist.v

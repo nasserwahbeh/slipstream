@@ -46,7 +46,7 @@ NEC and RC5 are simulated with time compressed eight times.
 
 ## 4. Would the tests notice a fault?
 
-`python test/mutate.py 100 11` plants random small faults in the RTL. First round: **91 of 100 caught**. The survivors showed which features had no test, and those tests now exist. @@MUT2@@
+`python test/mutate.py 100 11` plants random small faults in the RTL. First round: **91 of 100 caught**. The survivors showed which features had no test, and those tests now exist. A second round with fresh faults (seed 22) caught **89 of 100**. Of its 11 survivors, two sit in logic that a proof shows can never run, and others led to `test_more:gaps` and a proof of the transmit byte queue. The survivors are not hidden: rerun the command to see each one.
 
 ## 5. After layout
 
