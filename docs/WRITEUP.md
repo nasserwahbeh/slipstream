@@ -4,6 +4,8 @@
 
 Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it can rewrite chosen bytes of a frame and correct the checksum before the frame has finished arriving.
 
+![A frame rewritten in flight](img/rewrite.svg)
+
 ## The idea in one minute
 
 A checksum (CRC) covers the whole frame, so changing a byte should mean collecting the frame, editing it and computing a new checksum. That costs a full frame of delay: 57.6 us for the shortest Ethernet frame.

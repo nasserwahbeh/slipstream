@@ -6,5 +6,11 @@ mkdir -p build/$TAG
 docker run --rm -v ss_$TAG:/w -w /w $IMG tar c runs/wokwi/final runs/wokwi/resolved.json $(docker run --rm -v ss_$TAG:/w -w /w $IMG bash -c 'ls -d runs/wokwi/*yosys-synthesis runs/wokwi/pdk.json 2>/dev/null' | tr -d '\r') > build/$TAG/run.tar
 wsl -d Ubuntu --cd "$(pwd -W)" -- bash scripts/submission.sh "$TAG"
 docker run --rm -i -v ss_$TAG:/w $IMG tar x -C /w < build/$TAG/precheck_in.tar
-docker run --rm -v ss_$TAG:/w -w /w/precheck $IMG bash -c 'export PDK_ROOT=/w/pdk PDK=ihp-sg13cmos5l PYTHONPATH=/w/pysite; python3 precheck.py --gds /w/tt_submission/*.gds --tech ihp-sg13cmos5l; echo "precheck exit code $?"' | tee build/$TAG/precheck.log | tail -n 40
-docker run --rm -v ss_$TAG:/w -w /w/precheck $IMG tar c reports tech-files/../reports 2>/dev/null > build/$TAG/reports.tar || true
+# The official action uses Python 3.11 plus Nix tools. Here: the Python 3.11 image, with the Nix store of the LibreLane image.
+docker volume create ss_nix >/dev/null; docker run --rm -v ss_nix:/nix $IMG true; TP=$(docker run --rm $IMG bash -c 'echo $PATH')
+docker build -q -t ss_precheck - >/dev/null <<D
+FROM python:3.11-slim
+RUN pip install -q $(wsl -d Ubuntu -- bash -c 'grep -v "^ *#" ~/asic/tt/precheck/requirements.txt' | tr -d '\r' | tr '\n' ' ')
+D
+docker run --rm -v ss_nix:/nix -v ss_$TAG:/w -w /w/precheck ss_precheck bash -c "export PATH=/usr/local/bin:/usr/bin:/bin:$TP PDK_ROOT=/w/pdk PDK=ihp-sg13cmos5l; python precheck.py --gds /w/tt_submission/*.gds --tech ihp-sg13cmos5l; echo \"precheck exit code \$?\"" 2>&1 | tee build/$TAG/precheck.log | tail -n 40
+docker run --rm -v ss_$TAG:/w -w /w/precheck $IMG bash -c 'cat reports/results.md' > build/$TAG/precheck_results.md

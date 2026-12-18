@@ -8,6 +8,8 @@
 
 Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles, 60 MHz.
 
+![A frame rewritten in flight](docs/img/rewrite.svg)
+
 > **Not yet done:** nothing has run on silicon or an FPGA board. All results come from simulation, proof and layout analysis.
 
 **Start with the [write-up](docs/WRITEUP.md).** It takes about five minutes.
