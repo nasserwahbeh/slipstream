@@ -6,7 +6,7 @@
 - **Proved for every program you can load:** a good frame stays good and a damaged frame stays damaged. A firmware bug can lose a frame, but it cannot forge one.
 - **Speaks 12 protocols from firmware**, plus 8 more picked by a draw after the hardware was frozen. None of the 8 needed a hardware change.
 
-Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles, 60 MHz.
+Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles. The final layout meets 60 MHz at every corner and passes all 10 checks of the official precheck.
 
 ![A frame rewritten in flight](docs/img/rewrite.svg)
 
@@ -53,6 +53,8 @@ bit:    pin.t tx=out(r0), sh, loop bit
 ```
 
 Assemble with `python sw/ssasm.py prog.s -l -o prog.hex`. Examples are in [firmware/](firmware/) and [heldout/](heldout/).
+
+The final layout, gate netlist and precheck results are in [gds/](gds/).
 
 ## Documents
 
