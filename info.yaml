@@ -1,0 +1,61 @@
+# Tiny Tapeout project information
+project:
+  title:        "Slipstream"      # Project title
+  author:       "Nasser Wahbeh"      # Your name
+  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  description:  "Programmable protocol engine that can rewrite live traffic and keep its checksum honest"      # One line description of what your project does
+  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
+
+  # How many tiles your design occupies? A single tile is about 202x155 uM.
+  tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_nwahbeh_slipstream"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "project.v"
+    - "ss_core.v"
+    - "ss_lane.v"
+    - "ss_host.v"
+    - "ss_mem.v"
+    - "sram_bb.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "SPI SCK"
+  ui[1]: "SPI MOSI"
+  ui[2]: "SPI CS_n"
+  ui[3]: "in8"
+  ui[4]: "in9"
+  ui[5]: "in10"
+  ui[6]: "in11"
+  ui[7]: "in12"
+
+  # Outputs
+  uo[0]: "SPI MISO"
+  uo[1]: "IRQ"
+  uo[2]: "out8"
+  uo[3]: "out9"
+  uo[4]: "out10"
+  uo[5]: "out11"
+  uo[6]: "out12"
+  uo[7]: "out13"
+
+  # Bidirectional pins
+  uio[0]: "io0"
+  uio[1]: "io1"
+  uio[2]: "io2"
+  uio[3]: "io3"
+  uio[4]: "io4"
+  uio[5]: "io5"
+  uio[6]: "io6"
+  uio[7]: "io7"
+
+# Do not change!
+yaml_version: 6
