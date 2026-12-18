@@ -34,8 +34,7 @@
   "//": "Pad inputs are asynchronous; see the comments in the SDC file.",
   "PNR_SDC_FILE": "dir::slipstream.sdc",
   "SIGNOFF_SDC_FILE": "dir::slipstream.sdc",
-  "//": "Optimise for the slow and fast corners too, not only for the typical one, and repair again after global routing.",
-  "PNR_CORNERS": ["nom_fast_1p32V_m40C", "nom_slow_1p08V_125C", "nom_typ_1p20V_25C"],
+  "//": "Repair slew, capacitance and timing again after global routing.",
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
   "RUN_POST_GRT_RESIZER_TIMING": 1,
 
