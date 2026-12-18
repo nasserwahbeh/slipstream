@@ -159,7 +159,11 @@ def _encode(s, pc, env, pins, labels):
                 if k is None:
                     q = re.fullmatch(r'(outn?|in)\((r[0-7])\)', v)
                     if not q:
-                        raise AsmError(f'bad pin action "{v}"')
+                        lv = evaluate(v, env)                 # a level given by an expression
+                        if lv not in (0, 1):
+                            raise AsmError(f'bad pin action "{v}"')
+                        acts.append((pad(p, OUT, 'output'), 1 + lv))
+                        continue
                     k = {'out': 4, 'outn': 5, 'in': 6}[q[1]]
                     if r is not None and r != reg(q[2]):
                         raise AsmError('one register per pin instruction')

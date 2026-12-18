@@ -54,3 +54,27 @@ async def stress(dut):
         got, *_ = await play(b, sent, ppm=ppm, jitter=jit, seed=ppm)
         assert [fcs_ok(g) for g in got] == [True] * 3, (ppm, [len(g) for g in got])
         assert all(g[50:54] == b'\xde\xad\xbe\xef' for g in got)
+
+@cocotb.test()
+async def tail(dut):
+    """Length never looked at: random payload, odd sizes, +-200 ppm."""
+    b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_tail'); R = random.Random(9)
+    for ppm in (200, -200):
+        raw = [bytes(R.randrange(256) for _ in range(n)) for n in (60, 333, 71)]; sent = [r + zlib.crc32(r).to_bytes(4, 'little') for r in raw]
+        sent[2] = sent[2][:30] + bytes([sent[2][30] ^ 1]) + sent[2][31:]
+        got, *_ = await play(b, sent, ppm=ppm, jitter=8, seed=5)
+        assert [len(g) for g in got] == [len(s) for s in sent] and [fcs_ok(g) for g in got] == [True, True, False]
+        for g, s in zip(got, sent): assert g[:-4] == s[:20] + b'\x5a' + s[21:-4]
+
+@cocotb.test()
+async def port(dut):
+    """Transmit judged by the reference decoder, zlib and scapy; receive fed by the reference encoder."""
+    b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_port', lown=0b0100)
+    f = frame(b'Slipstream sends this frame by itself.!')[:-4]; w = [f[i] | (f[i + 1] if i + 1 < len(f) else 0) << 8 for i in range(0, len(f), 2)]
+    await b.wr(1, 0, w); b.rec = []; await b.push(0, len(f)); await b.clk(6500)
+    got = to_bytes(after_sfd(decode_manchester([x >> 8 & 1 for x in b.rec])[0]))
+    assert got[:-4] == f and fcs_ok(got); p = Ether(got[:-4]); assert p[UDP].dport == 5000 and bytes(p[Raw]).startswith(b'Slipstream')
+    for n, flip in ((61, 0), (64, 1)):
+        x = bytearray(frame(bytes(range(n)))); x[40] ^= flip; await play(b, [bytes(x)], ppm=100, jitter=8)
+        r = (await b.pop(1))[0]; assert r & 0x7FFF == len(x) and r >> 15 == flip, hex(r)
+        m = await b.rd(1, 512, (len(x) + 1) // 2); assert b''.join(v.to_bytes(2, 'little') for v in m)[:len(x)] == bytes(x)

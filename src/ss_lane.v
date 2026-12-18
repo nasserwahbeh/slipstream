@@ -264,8 +264,10 @@ module ss_lane (
   wire       in_data = sy_v && (sy_k == K_COV);
   wire [1:0] in_k = (sy_k == K_COV && !cov_now) ? K_FRM : sy_k;
   wire       in_cov = sy_v && (in_k == K_COV);
-  reg [13:0] ipos;
+  reg [13:0] ipos;             // ipos and R keep their final values until the next frame starts
+  reg        fresh;
   reg [31:0] R;
+  wire [31:0] Rs = fresh ? ones : R;
   reg [7:0]  tap_sh;
   reg [3:0]  tap_n;
   reg [8:0]  tq [0:3];
@@ -281,7 +283,7 @@ module ss_lane (
 
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
-      sh8 <= 0; sof <= 0; ipos <= 0; R <= 0; tap_sh <= 0; tap_n <= 0;
+      sh8 <= 0; sof <= 0; ipos <= 0; R <= 0; fresh <= 1'b1; tap_sh <= 0; tap_n <= 0;
       tq_w <= 0; tq_r <= 0; tq_n <= 0;
       tq[0] <= 0; tq[1] <= 0; tq[2] <= 0; tq[3] <= 0;
     end else begin
@@ -291,11 +293,10 @@ module ss_lane (
         sh8 <= sh8_n;
         if (((sh8_n ^ sofr[7:0]) & sofr[15:8]) == 8'd0) sof <= 1'b1;
       end
-      if (!active) begin ipos <= 0; R <= ones; end
+      if (clr) fresh <= 1'b1; else if (in_cov) fresh <= 1'b0;
       if (in_cov) begin
-        ipos <= (active ? ipos : 14'd0) + 14'd1;
-        R <= active ? ({R[30:0], 1'b0} ^ ((R[31] ^ sy_b) ? poly : 32'd0))
-                    : ({ones[30:0], 1'b0} ^ ((ones[31] ^ sy_b) ? poly : 32'd0));
+        ipos <= (fresh ? 14'd0 : ipos) + 14'd1;
+        R <= {Rs[30:0], 1'b0} ^ ((Rs[31] ^ sy_b) ? poly : 32'd0);
         tap_sh <= {sy_b, tap_sh[7:1]};
         tap_n <= tap_byte ? 4'd0 : tap_n + 4'd1;
       end

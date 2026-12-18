@@ -91,7 +91,7 @@ class Bench:
             while (await s.rd(2, 2))[0] >> t & 1: pass
             await s.wr(3, t, [x])
 
-    async def pop(s, n=1, limit=4000):
+    async def pop(s, n=1, limit=600):
         out = []
         for _ in range(limit):
             h, d = await s.rd(3, 0, 2)

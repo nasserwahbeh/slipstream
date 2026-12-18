@@ -21,3 +21,5 @@ Newest last. Every entry says what was expected, what happened, and what changed
    The first PLL was *worse* than no PLL in one drift direction, because the phase correction rounded down instead of to nearest.
 9. **Delay corrected: 200 ns, 2.0 bit times**, measured by correlating input and output at the pads in simulation. The research report estimated 1.4 bits before the design existed. Use the measured number.
 10. **First synthesis rejected the RTL:** one loop variable shared by four always blocks gave conflicting drivers. Simulation and Verilator had both accepted it. *Change:* `scripts/lint.sh` now also runs Yosys `check -assert`.
+11. **Receive checksum was cleared while firmware was reading it.** It now keeps its value until the next frame starts.
+12. **Host queue race found by the UART and I2C tests:** if an entry arrived between a "queue empty" header and its data word, the data word popped it and the host threw it away. Now an entry is taken only if the header the host saw was valid.

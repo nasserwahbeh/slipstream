@@ -28,7 +28,7 @@ module ss_host (
   reg        wr;
   reg [2:0]  sp;
   reg [11:0] ad, rad;
-  reg        refused, hdr, ndat, cdat;   // ndat: prefetched word is queue data, cdat: the word on the wire is
+  reg        refused, hdr, hval, ndat, cdat;   // ndat: prefetched word is queue data, cdat: the word on the wire is
   reg [15:0] rdq;
   wire [15:0] sn = {si[14:0], mosi[1]};
 
@@ -58,7 +58,7 @@ module ss_host (
       im_req <= 0; im_we <= 0; im_d <= 0; dm_req <= 0; dm_we <= 0; dm_d <= 0;
       push <= 0; push_t <= 0; push_d <= 0; pop <= 0;
       n <= 0; st <= 0; si <= 0; so <= 0; wr <= 0; sp <= 0; ad <= 0; rad <= 0;
-      refused <= 0; hdr <= 0; ndat <= 0; cdat <= 0; rdq <= 0; im_rd <= 0; dm_rd <= 0; rq_start <= 0;
+      refused <= 0; hdr <= 0; hval <= 0; ndat <= 0; cdat <= 0; rdq <= 0; im_rd <= 0; dm_rd <= 0; rq_start <= 0;
     end else begin
       start <= 0; stop <= 0; irqclr <= 0; pop <= 0; rq_start <= 0;
       im_rd <= im_ack && !im_we; dm_rd <= dm_ack && !dm_we;
@@ -73,13 +73,13 @@ module ss_host (
         3'd0: begin if (im_req) refused <= 1'b1; im_req <= 1'b1; im_we <= 1'b0; end
         3'd1: begin dm_req <= 1'b1; dm_we <= 1'b0; end
         3'd2: rdq <= rr;
-        3'd3: if (!hdr) begin rdq <= {on != 4'd0, 1'b0, oq[17:16], 8'b0, on}; hdr <= 1'b1; ndat <= 1'b0; end
-              else begin rdq <= oq[15:0]; ndat <= 1'b1; hdr <= 1'b0; end
+        3'd3: if (!hdr) begin rdq <= {on != 4'd0, 1'b0, oq[17:16], 8'b0, on}; hdr <= 1'b1; hval <= (on != 4'd0); ndat <= 1'b0; end
+              else begin rdq <= oq[15:0]; ndat <= hval; hdr <= 1'b0; end   // an entry that arrived after the header stays
         default: rdq <= 16'd0;
       endcase
 
       if (csn[1]) begin
-        n <= 0; st <= 0; miso <= 0; hdr <= 0; ndat <= 0; cdat <= 0;
+        n <= 0; st <= 0; miso <= 0; hdr <= 0; hval <= 0; ndat <= 0; cdat <= 0;
         if (im_req && !im_we) im_req <= 0;       // abandon an unserved read
       end else begin
         if (up) begin
