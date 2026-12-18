@@ -35,3 +35,4 @@ Newest last. Every entry says what was expected, what happened, and what changed
 22. **Layout t4 is the first to pass the whole official flow:** LVS matches uniquely, both supplies fully connected, 0 routing errors, timing met at every corner. But slow-corner setup slack was only 0.20 ns and some SRAM outputs drove 0.16 pF against a characterised limit of 0.064 pF, so timing on those pins could not be fully trusted. *Change:* layout t5 with real margins for load, slew and setup.
 23. **My own bring-up note was unsafe:** it wired a chip output to a pin that the demo board's microcontroller also drives. The self test now loops back through the chip's own pad.
 24. **Final layout t5:** slow-corner setup slack rose from 0.20 to 2.52 ns, capacitance violations fell to 0, LVS matches, precheck 10 of 10.
+25. **Clean-clone check:** scripts committed from Windows had lost their executable flag, so the documented commands failed for anyone else. Fixed.
