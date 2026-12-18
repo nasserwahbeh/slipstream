@@ -1,0 +1,20 @@
+DMX512 controller
+MIDI output
+NEC infrared transmitter
+DHT22 reader
+SENT transmitter
+RC5 infrared transmitter
+DALI controller, forward frame
+DShot600 transmitter
+Wiegand 26 reader
+PS/2 device, keyboard side
+HD44780 LCD, 4-bit bus
+I2S transmitter
+S/PDIF transmitter
+LIN commander, header and response
+MIL-STD-1553B transmitter
+SSI absolute encoder reader
+Joybus (N64 pad) host
+SNES pad reader
+MDIO read and write
+RC servo, four channels
