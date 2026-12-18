@@ -28,6 +28,9 @@ module ss_lane (
     output wire [3:0]  apin,
     output wire        adrv,
     output wire        aval
+`ifdef SS_PROVE_TIMING
+    , output wire [399:0] f_t
+`endif
 );
   localparam K_FRM = 2'd0, K_COV = 2'd1, K_PAR = 2'd2, K_CHK = 2'd3;
 
@@ -48,9 +51,11 @@ module ss_lane (
   wire [3:0] m_db = mode[13:10];
   wire m_ones = mode[14], m_cinv = mode[15];
 
-  reg  active;
+  reg  active, sy_v;
   wire cfg_static = cfg_we && (cfg_off <= 4'd9);
-  wire cfg_ok     = cfg_static && !active;
+  reg  src_v;
+  wire busy       = active || sy_v || src_v;        // locked from the clock that produces the first symbol
+  wire cfg_ok     = cfg_static && !busy;
   wire cmd        = cfg_we && (cfg_off == 4'd13);
   wire abort      = (cmd && cfg_d[3]) || !m_en;
   wire frame_done;
@@ -84,7 +89,7 @@ module ss_lane (
   reg  xp;
   wire edg = x ^ xp;
 
-  reg        sy_v, sy_b, end_in;
+  reg        sy_b, end_in;
   reg [1:0]  sy_k;
 
   reg        on;          // manchester: searching/locked, async: inside a character, tx: frame running
@@ -135,7 +140,7 @@ module ss_lane (
   wire       cov_now = sof || (sofr[15:8] == 8'd0);
 
   // combinational source decisions
-  reg  src_v, src_b, src_end;
+  reg  src_b, src_end;
   reg  [1:0] src_k;       // K_COV here means "data", framing until SOF is applied below
   wire tx_have = (tbn != 2'd0);
   wire tx_bit_end = m_async ? (sidx == idx_stop) : (sidx == 4'd7);
@@ -444,7 +449,7 @@ module ss_lane (
       if (e_drop) f_late <= 1'b1;
       if ((sy_v && full && !clr) || (tap_push && !tap_ok) || (e_add && !e_addok)) f_ovf <= 1'b1;
       if (frame_done && !m_tx && S != 32'd0) f_dirty <= 1'b1;
-      if (cfg_static && active) f_lock <= 1'b1;
+      if (cfg_static && busy) f_lock <= 1'b1;
       if (starve || (src_end && m_tx && !fend)) f_under <= 1'b1;
     end
 
@@ -469,4 +474,77 @@ module ss_lane (
   assign aval = gated ? (!ov && en) ^ mode[8] : en;
 
   wire _unused = &{1'b0, pull[16], sh8[7], tap_sh[0], eoff[13:3]};
+
+`ifdef SS_PROVE_TIMING
+  // everything that can influence when something happens; the edit path must not be part of it
+  assign f_t = {{(400 - 318){1'b0}}, pop, active, ph2, en, mode, pinr, per, pfrac, gap, sofr, lag, poly, width, on, good, icnt, got, gbit, tmr, tfrac,
+                sidx, xp, tb0, tb1, tbn, tsh, fend, fend_crc, tx_chk, chk_left, tpar, sy_v, sy_b, sy_k, end_in, sh8, sof, tap_n, tq_n,
+                wp, rp, fill, ended, started, ot, ofrac, fc, hc};
+`endif
+`ifdef SS_PROVE
+  // ---- properties of the real lane, see docs/SPEC.md section 6 and formal/README.md
+  reg past = 1'b0; always @(posedge clk) past <= 1'b1;
+  always @* if (!past) assume (!rst_n);
+  function [31:0] step(input [31:0] s, input d); step = {s[30:0], 1'b0} ^ ((s[31] ^ d) ? poly : 32'd0); endfunction
+  // A: a receiver's checksum over what came in. B: the same over what went out. Same arbitrary start value.
+  (* anyconst *) reg [31:0] f_init;
+  reg [31:0] A, B;
+  reg past2 = 1'b0; always @(posedge clk) past2 <= past && rst_n;
+  reg [15:0] pmode; always @(posedge clk or negedge rst_n) if (!rst_n) pmode <= 16'd0; else pmode <= mode;
+  wire same_mode = (pmode == mode);
+  reg touched;                     // an edit was accepted, or a transmission is running
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) begin A <= f_init; B <= f_init; touched <= 1'b0; end
+    else if (clr) begin A <= f_init; B <= f_init; touched <= 1'b0; end
+    else begin
+      if (pop_cov) begin A <= step(A, b); B <= step(B, ob); end
+      if (e_addok) touched <= 1'b1;
+    end
+  always @* if (rst_n) begin
+    if (!m_tx && active) begin
+      honest: assert ((A ^ B) == S);                          // the correction is exactly the damage done so far
+      if (!touched) clean: assert (S == 32'd0 && !flip);      // no edit: every bit leaves as it came
+    end
+    if (!active) idle: assert (opos == 14'd0 && !flushing && fill == 6'd0 && !started && !est && !pe);
+    if (!active && !sy_v && past2) zero: assert (S == 32'd0 || !same_mode || m_tx);
+    if (sy_v && !active && !m_tx) ready: assert (S == 32'd0);
+    if (!active) equal: assert (A == f_init && B == f_init);
+    bounds: assert (fill <= 6'd48 && wp < 6'd48 && rp < 6'd48 && eq_n <= 3'd4 && tq_n <= 3'd4 && tbn <= 2'd2);
+    ring: assert ({1'b0, rp} + {1'b0, fill} == {1'b0, wp} || {1'b0, rp} + {1'b0, fill} == {1'b0, wp} + 7'd48);
+    queue: assert (eq_w - eq_r == eq_n[1:0]);
+    if (!touched) noedit: assert (eq_n == 3'd0 && !est && (m_tx || !pe));
+    if (!m_tx && !flushing && !flip) keep: assert (!pop || ob == b);
+  end
+  // The whole correction is paid out: for a left-aligned polynomial, S is 0 when the release ends.
+  wire [31:0] low = ~ones;
+  wire aligned = ((poly & low) == 32'd0) && (width != 6'd0) && (width <= 6'd32);
+  reg [31:0] topc; integer fi;
+  always @* for (fi = 0; fi < 32; fi = fi + 1) topc[fi] = ({1'b0, fi[5:0]} + {1'b0, flcnt}) >= 7'd32;
+  reg was_fl; always @(posedge clk or negedge rst_n) if (!rst_n) was_fl <= 0; else was_fl <= flushing && !clr;
+  always @* if (rst_n && aligned && active) begin
+    lowbits: assert ((S & low) == 32'd0);
+    if (flushing) paying: assert ((S & ~topc) == 32'd0 && flcnt != 6'd0 && flcnt < width);
+    if (was_fl && !flushing) paid: assert (S == 32'd0);
+  end
+  // Symbols leave the FIFO in the order and with the value they entered: follow one arbitrary symbol.
+  (* anyseq *) wire pick; reg trk; reg [5:0] tpos; reg [2:0] tval;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) trk <= 1'b0;
+    else if (clr) trk <= 1'b0;
+    else if (!trk) begin
+      if (push && pick) begin trk <= 1'b1; tval <= {in_k, sy_b}; tpos <= fill - {5'b0, pop}; end
+    end else if (pop) begin if (tpos == 6'd0) trk <= 1'b0; else tpos <= tpos - 6'd1; end
+  wire [6:0] taddr = {1'b0, rp} + {1'b0, tpos};
+  wire [5:0] tidx = (taddr >= 7'd48) ? taddr[5:0] - 6'd48 : taddr[5:0];
+  always @* if (rst_n && trk) begin
+    order: assert (tpos < fill && fm[tidx] == tval);
+    if (pop && tpos == 6'd0) same: assert ({k, b} == tval);
+  end
+  // reachability: the proofs are not about an empty set
+  always @(posedge clk) if (rst_n && past) begin
+    c_edit: cover (pop_cov && e_bit && !m_tx);
+    c_pay: cover (pop_cov && flushing && flip && !m_tx);
+    c_paid: cover (was_fl && !flushing && touched && !m_tx && aligned);
+  end
+`endif
 endmodule

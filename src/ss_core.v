@@ -52,7 +52,11 @@ module ss_core (
     else begin s1 <= pin_i; s2 <= s1; s3 <= s2; end
   // second sample on the falling edge, for the lanes: half_i is the pad half a clock before s2
   reg [12:0] n1, n2, n3;
+`ifdef SS_PROVE_CORE
+  always @(posedge clk or negedge rst_n) if (!rst_n) n1 <= 0; else n1 <= pin_i;   // input samples are arbitrary in the proof
+`else
   always @(negedge clk or negedge rst_n) if (!rst_n) n1 <= 0; else n1 <= pin_i;
+`endif
   always @(posedge clk or negedge rst_n) if (!rst_n) begin n2 <= 0; n3 <= 0; end else begin n2 <= n1; n3 <= n2; end
   wire [15:0] half_i = {3'b0, n3};
   wire [15:0] in16 = {3'b0, s2};
@@ -508,4 +512,28 @@ module ss_core (
     end
 
   wire _unused = &{1'b0, pa[14:1], in16[15:13], pv16[15:13], pv[15:14], pe[15:14], o_v[15:14], lm0[15:14], lm1[15:14]};
+
+`ifdef SS_PROVE_CORE
+  // ---- thread separation, for any program and any memory contents
+  reg past = 1'b0; always @(posedge clk) past <= 1'b1;
+  always @* if (!past) assume (!rst_n);
+  reg [1:0] p_ph; reg p_ok; reg [15:0] p_v, p_e; reg [3:0] p_fire, p_start, p_stop; reg [55:0] p_mask;
+  (* anyconst *) reg [1:0] ft; (* anyconst *) reg [2:0] fr; (* anyconst *) reg [3:0] fp;
+  reg [15:0] p_r; reg [8:0] p_pc; reg [7:0] p_lc; reg p_z, p_c;
+  always @(posedge clk) begin
+    p_ok <= rst_n; p_ph <= ph; p_v <= o_v; p_e <= o_e; p_fire <= fire; p_start <= h_start; p_stop <= h_stop; p_mask <= h_mask;
+    p_r <= rf[{ft, fr}]; p_pc <= pc[ft]; p_lc <= lc[ft]; p_z <= fz[ft]; p_c <= fc[ft];
+  end
+  integer fk; reg may;
+  always @* begin
+    may = 1'b0;
+    for (fk = 0; fk < 4; fk = fk + 1) if (p_fire[fk] && fp < 4'd14 && p_mask[14 * fk + {28'd0, fp}]) may = 1'b1;
+  end
+  always @* if (past && p_ok && rst_n) begin
+    rotate: assert (ph == p_ph + 2'd1);
+    if (p_ph != ft && !p_start[ft])                             // only its own slot changes a thread's state
+      own: assert (rf[{ft, fr}] == p_r && pc[ft] == p_pc && lc[ft] == p_lc && fz[ft] == p_z && fc[ft] == p_c);
+    if (!may) fence: assert (o_v[fp] == p_v[fp] && o_e[fp] == p_e[fp]);   // pins move only for a thread allowed to move them
+  end
+`endif
 endmodule

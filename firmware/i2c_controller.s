@@ -22,6 +22,7 @@ cmd:    pop r0
         nop.t
         pin.t sda=0
         nop.t
+        nop.t                   ; one tick more than the minimum hold
         pin.t scl=0
 body:   mov r2, r0
         shl r2, 8
