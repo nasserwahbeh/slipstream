@@ -1,0 +1,9 @@
+RTL SHA-256 668ed2a8165b4a5a934e10c2a9f4b7252cba5d32aad5ffd2fecdbb36552e1bc4
+ - DHT22 reader
+ - HD44780 LCD, 4-bit bus
+ - LIN commander, header and response
+ - MIDI output
+ - NEC infrared transmitter
+ - PS/2 device, keyboard side
+ - RC5 infrared transmitter
+ - Wiegand 26 reader
