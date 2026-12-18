@@ -50,7 +50,9 @@ NEC and RC5 are simulated with time compressed eight times.
 
 ## 5. After layout
 
-@@GL@@
+`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. Sixteen pass on layout t5: host port and live reload, the board driver, Ethernet (rewrite, stress, tail, send and receive), UART, SPI in all modes, I2C controller and target, Modbus rewrite, USB, CAN, the lane flags, and LIN from the held-out set.
+
+These check logic, not delays. Delays are covered by static timing at all three corners. See [PHYSICAL.md](PHYSICAL.md) for LVS, DRC and precheck.
 
 ## What is not verified
 
