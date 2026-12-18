@@ -12,11 +12,12 @@ Each claim has a check that has been run, and for the important ones a deliberat
 | With no edits, every bit leaves as it came | `clean` |
 | A release pays the correction out in full | `paying`, `paid` (polynomial left-aligned, as the spec requires) |
 | Symbols leave in the order and with the value they entered | `order`, `same` |
+| Transmit bytes leave in order and unchanged | `border` |
 | Edits cannot change when anything leaves | Two lanes with the same input and different edits stay in step: `same_state` |
 | A thread's registers, flags and pc change only in its own slot | `own` |
 | A pin moves only for a thread allowed to move it | `fence` |
 
-Cover checks confirm that editing and a full release can really happen, so the proofs are not about an empty case. **13 planted bugs each stop the matching proof from going through.** They are listed in `formal/run.py`.
+Cover checks confirm that editing and a full release can really happen, so the proofs are not about an empty case. **15 planted bugs each stop the matching proof from going through.** They are listed in `formal/run.py`.
 
 Limits: the proofs use a synchronous view of reset, and treat the falling-edge input samples as arbitrary values. `own` covers registers, flags, the loop counter and pc, not the shared data memory or queues, which threads share on purpose.
 

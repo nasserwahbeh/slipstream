@@ -222,3 +222,16 @@ async def flags(dut):
     await b.wr(2, 0, [0]); await b.load(cfg + ' cfg l0.epos,400\n cfg l0.edat,0x0101|0x8000\n' + end); got, *_ = await play(b, [f])
     assert (await b.pop(1))[0] & 8 and not fcs_ok(got[0]) and got[0] != f
     pc = await b.rd(2, 16, 4); assert pc[0] > 8 and pc[1:] == [0, 0, 0]
+
+@cocotb.test()
+async def gaps(dut):
+    """Small behaviours that the second fault-injection round showed untested."""
+    b = Bench(dut); await b.up()
+    # thread 2 sits at 300 so its pc can be read; it owns no lane, so lane status reads 0 and a bad opcode flag clears
+    await b.load('\n.thread 2\n.org 290\n get r0, l0.stat\n push host, r0\n get r0, l1.ipos\n push host, r0\n.org 300\nx: jmp x\n.org 294\n jmp x\n')
+    assert await b.pop(2) == [0, 0]; assert await b.rd(2, 16, 4) == [0, 0, 300, 0]
+    await b.wr(0, 1000, [0, 0x2000]); await b.wr(2, 4, [500]); await b.wr(2, 0, [5]); await b.clk(60); assert (await b.rd(2, 0)) == [4]      # opcode 2 stops thread 0 only
+    # an idle output is high from the start; a transmission that runs dry says so
+    await b.wr(2, 0, [0]); await b.load('\n.thread 0\n cfg l0.pins, 8<<4\n cfg l0.per, 6\n cfg l0.mode, 0x51\n pop r0\n lput 0, r0\nw: jact0 w2\n jmp w\nw2: jact0 w2\n get r1, l0.stat\n push host, r1\n halt\n')
+    await b.clk(60); assert b.uo >> 2 & 1; b.rec = []; await b.push(0, 0xA5); assert (await b.pop(1))[0] & 0x20
+    assert b.uo >> 2 & 1

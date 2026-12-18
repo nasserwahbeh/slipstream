@@ -6,8 +6,8 @@ H = os.path.dirname(os.path.abspath(__file__)); R = H + '/..'; W = os.path.expan
 OPS = [(r'(?<![<>=!&|])&&(?!&)', '||'), (r'\|\|', '&&'), (r'(?<![<>=!])==(?!=)', '!='), (r'!=', '=='), (r"\+ (\d+'d1)\b", r'- \1'), (r"- (\d+'d1)\b", r'+ \1'),
        (r"(\d+'d)(\d+)", lambda m: m[1] + str(int(m[2]) ^ 1)), (r"1'b0", "1'b1"), (r"1'b1", "1'b0"), (r'(?<=[ (])!(?=[a-z])', ''), (r'(?<=[ (])~(?=[a-z])', ''),
        (r'>=', '>'), (r' \^ ', ' | '), (r'(?<=if \()(?=[a-z])', '!'), (r'<= (?=[a-z]\w*;)', '<= ~')]
-PIN = {'ss_lane.v': ['test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus', 'test_more:uart_lane', 'test_more:flags'],
-       'ss_core.v': ['test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:port'], 'ss_host.v': ['test_proto:uart', 'test_eth:port', 'test_host', 'test_more:flags']}
+PIN = {'ss_lane.v': ['test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus', 'test_more:uart_lane', 'test_more:flags', 'test_more:gaps'],
+       'ss_core.v': ['test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:port'], 'ss_host.v': ['test_proto:uart', 'test_eth:port', 'test_host', 'test_more:flags', 'test_more:gaps']}
 def sites(f):
     s = open(f'{R}/src/{f}', encoding='utf8').read(); end = min([i for i in (s.rfind('`ifdef SS_PROVE_TIMING'), s.find('`ifdef SS_PROVE_CORE\n  // ----')) if i > 0] or [len(s)])
     out = []
