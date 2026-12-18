@@ -49,7 +49,7 @@
     "RM_IHPSG13_1P_512x32_c2_bm_bist": {
       "instances": { "core.imem.sram": { "location": [3.36, 3.78], "orientation": "FS" } },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_512x32_c2_bm_bist.gds"],
-      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_512x32_c2_bm_bist.lef"],
+      "lef": ["dir::../macro/RM_IHPSG13_1P_512x32_c2_bm_bist.lef"],
       "lib": {
         "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_typ_1p20V_25C.lib"],
         "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_fast_1p32V_m55C.lib"],
@@ -59,7 +59,7 @@
     "RM_IHPSG13_1P_1024x16_c2_bm_bist": {
       "instances": { "core.dmem.sram": { "location": [1475.8, 3.78], "orientation": "FS" } },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_1024x16_c2_bm_bist.gds"],
-      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_1024x16_c2_bm_bist.lef"],
+      "lef": ["dir::../macro/RM_IHPSG13_1P_1024x16_c2_bm_bist.lef"],
       "lib": {
         "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x16_c2_bm_bist_typ_1p20V_25C.lib"],
         "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x16_c2_bm_bist_fast_1p32V_m55C.lib"],

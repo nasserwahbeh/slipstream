@@ -9,7 +9,7 @@ OPS = [(r'(?<![<>=!&|])&&(?!&)', '||'), (r'\|\|', '&&'), (r'(?<![<>=!])==(?!=)',
 PIN = {'ss_lane.v': ['test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus'],
        'ss_core.v': ['test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:port'], 'ss_host.v': ['test_proto:uart', 'test_eth:port', 'test_host']}
 def sites(f):
-    s = open(f'{R}/src/{f}', encoding='utf8').read(); end = min([i for i in (s.find('`ifdef SS_PROVE_TIMING'), s.find('`ifdef SS_PROVE_CORE\n  // ----')) if i > 0] or [len(s)])
+    s = open(f'{R}/src/{f}', encoding='utf8').read(); end = min([i for i in (s.rfind('`ifdef SS_PROVE_TIMING'), s.find('`ifdef SS_PROVE_CORE\n  // ----')) if i > 0] or [len(s)])
     out = []
     for pat, rep in OPS:
         for m in re.finditer(pat, s[:end]):
@@ -31,10 +31,11 @@ def one(j):
 if __name__ == '__main__':
     n, seed = (int(x) for x in (sys.argv[1:3] + ['40', '1'][len(sys.argv[1:3]):])); only = sys.argv[3:]
     rnd = random.Random(seed); pool = [(f, *sites(f)) for f in PIN if not only or f in only]; allm = [(f, t, m) for f, t, ms in pool for m in ms]
+    assert len(allm) > 50, 'found too few places to plant a fault'
     js = [(i, *x) for i, x in enumerate(rnd.sample(allm, min(n, len(allm))))]; by = {}; live = []
     with cf.ThreadPoolExecutor(14) as ex:
         for tag, k in ex.map(one, js):
+            print(f'{k or "SURVIVED":10} {tag}', flush=True)
             by[k] = by.get(k, 0) + 1
             if k is None: live.append(tag)
     print(f'{len(js) - len(live)}/{len(js)} faults caught (from {len(allm)} possible); by {by}')
-    for l in live: print('SURVIVED', l)
