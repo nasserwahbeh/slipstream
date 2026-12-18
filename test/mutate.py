@@ -17,7 +17,7 @@ def sites(f):
             if '//' in line[:m.start() - ln] or 'rst_n' in line and '!rst_n' in line or 'integer' in line or 'localparam' in line or '_unused' in line: continue
             out.append((m.start(), m.end(), m.expand(rep) if isinstance(rep, str) else rep(m), s.count('\n', 0, m.start()) + 1, line.strip()))
     return s, out
-def sh(c, d, t=100):
+def sh(c, d, t=200):
     try: return subprocess.run(c, shell=True, cwd=d, capture_output=True, text=True, timeout=t).returncode
     except subprocess.TimeoutExpired: return 'hang'
 def one(j):
@@ -25,7 +25,7 @@ def one(j):
     shutil.copytree(R, d, ignore=shutil.ignore_patterns('build', 'sim_build', 'runs', '.git', 'gds')); a, b, new, ln, line = m
     open(f'{d}/src/{f}', 'w', encoding='utf8').write(txt[:a] + new + txt[b:]); tag = f'{f}:{ln} "{txt[a:b]}" -> "{new}"  | {line[:90]}'
     for name, c in ([('lint', 'scripts/lint.sh')] + ([('proof', f'sed -i "s#~/ssformal#~/ssmut/{i}/f#" formal/run.py; python formal/run.py prove_{"lane" if "lane" in f else "core"}')] if f != 'ss_host.v' else [])
-                    + ([('lockstep', 'python test/cosim/cosim.py 16 1500 500')] if f == 'ss_core.v' else []) + [(t, f'LIMIT=60 test/run.sh {t}') for t in PIN[f]]):
+                    + ([('lockstep', 'python test/cosim/cosim.py 16 1500 500')] if f == 'ss_core.v' else []) + [(t, f'LIMIT=150 test/run.sh {t}') for t in PIN[f]]):
         if sh(c, d) != 0: shutil.rmtree(d, ignore_errors=True); return tag, name
     shutil.rmtree(d, ignore_errors=True); return tag, None
 if __name__ == '__main__':
@@ -33,7 +33,7 @@ if __name__ == '__main__':
     rnd = random.Random(seed); pool = [(f, *sites(f)) for f in PIN if not only or f in only]; allm = [(f, t, m) for f, t, ms in pool for m in ms]
     assert len(allm) > 50, 'found too few places to plant a fault'
     js = [(i, *x) for i, x in enumerate(rnd.sample(allm, min(n, len(allm))))]; by = {}; live = []
-    with cf.ThreadPoolExecutor(14) as ex:
+    with cf.ThreadPoolExecutor(int(os.environ.get("WORKERS", 14))) as ex:
         for tag, k in ex.map(one, js):
             print(f'{k or "SURVIVED":10} {tag}', flush=True)
             by[k] = by.get(k, 0) + 1
