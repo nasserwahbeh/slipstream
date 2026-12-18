@@ -8,6 +8,8 @@ Slipstream runs up to four small programs at once. Each program drives and reads
 2. Over SPI (mode 0, up to 7 MHz), read register 3. Send the bytes `20 03 00`, then read 16 bits. The answer is `0x5353`.
 3. Load a program. Write its words to space 0, the start addresses to registers 4-7 and the allowed pins to registers 8-11. Then write the run bits to register 0.
 
+`sw/board/bringup.py` does all of this on the demo board, tests both memories and runs a loopback that needs no wiring.
+
 For a first program use `firmware/uart.s`: bytes written to queue 0 come out on `uo[2]` at 115200 baud.
 
 Programs are lost when the design is deselected, because it is powered down. Load them again after selecting it.
