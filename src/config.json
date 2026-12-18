@@ -38,6 +38,17 @@
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
   "RUN_POST_GRT_RESIZER_TIMING": 1,
 
+  "//": "Margins. The SRAM outputs are characterised only up to 64 fF and its inputs up to 0.6 ns slew, so long wires must be",
+  "//": "buffered close to the macros. Setup margins are for the typical corner: about 6 ns there leaves 1 to 2 ns at the slow one.",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 40,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 6.0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 6.0,
+
   "//": "Insert the Project.ExtendPowerStripes step (librelane_plugin_sram_pdn.py) after the PDN generator.",
   "meta": {
     "flow": "Classic",
