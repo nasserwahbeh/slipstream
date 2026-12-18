@@ -21,3 +21,4 @@ results.xml
 *.vcd
 build/
 tt/
+build/
