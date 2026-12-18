@@ -80,7 +80,7 @@ def assemble(src, defs=None):
                     t = int(w[1])
                     if not 0 <= t < 4 or t in entry:
                         raise AsmError('bad or repeated thread')
-                    entry[t] = pc
+                    entry[t] = None                                   # the next instruction, after any .org
                 elif w[0] == '.org':
                     pc = evaluate(w[1], names)
                 else:
@@ -89,12 +89,17 @@ def assemble(src, defs=None):
         except (AsmError, IndexError, ValueError) as e:
             raise AsmError(f'line {no}: {e}') from None
         lines.append((no, pc, s, raw))
+        entry = {t: pc if e is None else e for t, e in entry.items()}
         pc += 1
         if pc > 512:
             raise AsmError(f'line {no}: program longer than 512 words')
     env = {**names, **labels}
     for p, pad in pins.items():
         env.setdefault(p, IN.get(pad, OUT.get(pad)))
+    if None in entry.values():
+        raise AsmError('a thread has no instructions')
+    if len({l[1] for l in lines}) != len(lines):
+        raise AsmError('two instructions share an address')
     prog = Program([0] * (max((l[1] for l in lines), default=-1) + 1), entry or {0: 0}, labels)
     for no, pc, s, raw in lines:
         try:
