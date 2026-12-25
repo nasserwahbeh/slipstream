@@ -4,7 +4,7 @@
 // Board registers (32 bit)
 //   0 rw  control: 0 judge runs, 1 ui3 from the judge, 2 ui3 from the chip's own uo5, 3 judge listens to uo2 inside the FPGA
 //         (else to the pin mon_i), 4 judge listens to itself, 5 damage a quarter of the frames,
-//         6 a quarter of the frames go to another port, 15:8 random extra length mask, 31:16 gap in bit times
+//         6 a quarter of the frames must pass untouched, 15:8 random extra length mask, 31:16 gap in bit times
 //   1 r   0x53534631, "SSF1".   1 w  clears the counters
 //   2 w   resets the chip.      2 r  bit 0 judge busy, 1 the chip has an interrupt or an alarm
 //   3 r   delay: 15:8 largest, 7:0 smallest, in clocks, from the last start-of-frame edge sent to the same edge decoded

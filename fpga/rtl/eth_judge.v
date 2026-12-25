@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Line-rate judge for live rewriting. It sends random IPv4 frames as 10 Mbit/s Manchester (6 clocks per bit at 60 MHz),
+// Line-rate judge for live rewriting. It sends random UDP messages as 10 Mbit/s Manchester (6 clocks per bit at 60 MHz),
 // damages some of them, listens to what comes back, and counts. It shares no logic with the chip.
 //   good in, good out, contents exactly as expected    ok_good
 //   bad in, bad out                                    ok_bad
@@ -7,7 +7,8 @@
 //   good in, bad out                                   lost     (must stay 0)
 //   good in, good out, wrong contents                  wrong    (must stay 0)
 //   nothing came out                                   missing  (must stay 0)
-// Frames to UDP port 5000 must come back with bytes 50 to 53 equal to DE AD BE EF; frames to port 5001 must be untouched.
+// Messages to UDP port 5000 must come back with bytes 50 to 53 equal to DE AD BE EF. With other_en, one frame in four must come back
+// untouched: it goes to port 5001, is TCP, is a fragment, or has a UDP checksum.
 `default_nettype none
 module eth_judge (
     input  wire        clk, input wire rst_n,
@@ -34,15 +35,19 @@ module eth_judge (
   reg [15:0] wait_bits;
   reg [5:0]  pre_bit;
   reg [9:0]  byte_i;  reg [2:0] bit_i;  reg [7:0] cur_byte;  reg [4:0] fcs_bit;
-  reg [15:0] len;     reg edited, bad;  reg [8:0] bad_at;    reg [13:0] bitno;
+  reg [15:0] len;     reg edited, bad;  reg [8:0] bad_at;    reg [13:0] bitno;   reg [1:0] kind;
   reg [31:0] crc_right, crc_sent;
   reg        sent_good, pend, tx_end;   reg [13:0] sent_bits;
   wire       bit_end = phase == 3'd5;
   wire [9:0] last = len[9:0] + 10'd13;                               // index of the last byte before the FCS
-  function [7:0] body(input [9:0] i, input [7:0] rnd, input [15:0] l, input t);
+  function [7:0] body(input [9:0] i, input [7:0] rnd, input [15:0] l, input t, input [1:0] k);
     case (i)
       10'd12: body = 8'h08;   10'd13: body = 8'h00;   10'd14: body = 8'h45;   10'd15: body = 8'h00;
-      10'd16: body = l[15:8]; 10'd17: body = l[7:0];  10'd36: body = 8'h13;   10'd37: body = t ? 8'h88 : 8'h89;
+      10'd16: body = l[15:8]; 10'd17: body = l[7:0];
+      10'd20: body = {1'b0, rnd[6], !t && k == 2'd1, 5'd0};   10'd21: body = 8'h00;        // "do not fragment" at random
+      10'd23: body = (!t && k == 2'd2) ? 8'd6 : 8'd17;
+      10'd36: body = 8'h13;   10'd37: body = (!t && k == 2'd0) ? 8'h89 : 8'h88;
+      10'd40: body = 8'h00;   10'd41: body = {7'd0, !t && k == 2'd3};
       default: body = rnd;
     endcase
   endfunction
@@ -66,7 +71,7 @@ module eth_judge (
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
       s <= GAP; phase <= 0; wait_bits <= 0; pre_bit <= 0; byte_i <= 0; bit_i <= 0; cur_byte <= 0; fcs_bit <= 0; len <= 0;
-      edited <= 0; bad <= 0; bad_at <= 0; bitno <= 0; crc_right <= 0; crc_sent <= 0; sent_good <= 0; sent_bits <= 0;
+      edited <= 0; kind <= 0; bad <= 0; bad_at <= 0; bitno <= 0; crc_right <= 0; crc_sent <= 0; sent_good <= 0; sent_bits <= 0;
       tx_end <= 0; line_o <= 1'b1; flip <= 0; sw <= 0;
     end else begin
       tx_end <= 1'b0;
@@ -79,12 +84,12 @@ module eth_judge (
             if (wait_bits != 16'd0) wait_bits <= wait_bits - 16'd1;
             else if (run) begin
               s <= PRE; pre_bit <= 6'd0; len <= 16'd46 + {8'd0, r[7:0] & lenmask};
-              edited <= !(other_en && r[9:8] == 2'd0); bad <= bad_en && r[12:11] == 2'd0; bad_at <= r[24:16];
+              edited <= !(other_en && r[9:8] == 2'd0); kind <= r[14:13]; bad <= bad_en && r[12:11] == 2'd0; bad_at <= r[24:16];
             end
           PRE: begin
             pre_bit <= pre_bit + 6'd1; byte_i <= 10'd0; bit_i <= 3'd0; bitno <= 14'd0; sw <= 7'd0;
             crc_right <= 32'hFFFF_FFFF; crc_sent <= 32'hFFFF_FFFF;
-            if (pre_bit == 6'd63) begin s <= DATA; cur_byte <= body(10'd0, r[31:24], len, edited); flip <= bad && bad_at == 9'd0; end
+            if (pre_bit == 6'd63) begin s <= DATA; cur_byte <= body(10'd0, r[31:24], len, edited, kind); flip <= bad && bad_at == 9'd0; end
           end
           default: begin
             sw <= sw + 7'd1; bitno <= bitno + 14'd1; crc_sent <= crc1(crc_sent, wire_bit);
@@ -92,7 +97,7 @@ module eth_judge (
             if (s == DATA) begin
               crc_right <= crc1(crc_right, right); bit_i <= bit_i + 3'd1;
               if (bit_i == 3'd7) begin
-                byte_i <= byte_i + 10'd1; cur_byte <= body(byte_i + 10'd1, r[31:24], len, edited);
+                byte_i <= byte_i + 10'd1; cur_byte <= body(byte_i + 10'd1, r[31:24], len, edited, kind);
                 if (byte_i == last) begin s <= FCS; fcs_bit <= 5'd0; end
               end
             end else begin

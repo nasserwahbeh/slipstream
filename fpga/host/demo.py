@@ -7,6 +7,7 @@
   python fpga/host/demo.py --port COM5 modbus --a COM6 --b COM7             one adapter: give the same port twice
   python fpga/host/demo.py --port COM5 i2c
   python fpga/host/demo.py --port COM5 ethernet                             then watch UDP port 5000 on the network port
+  python fpga/host/demo.py --port COM5 limit                                the same port: only orders up to 99 may arrive
   python fpga/host/demo.py listen                                           a small receiver, if Wireshark is not at hand
 """
 import argparse
@@ -155,14 +156,18 @@ def udp_frame(text, source='10.0.0.2', to='10.0.0.255'):
     return f + bytes(max(0, 60 - len(f)))
 
 
-def ethernet_start(b, wires=False, **equ):
-    text = ''.join(p.read_text(encoding='utf8') for p in (FIRMWARE / 'eth_rewrite.s', FPGA / 'eth_send.s'))
-    b.load(text, lane_owner=0b0100, V0=ord('0'), V1=ord('0'), V2=ord('9'), V3=ord('9'), **equ)
+REWRITE, LIMIT = ('eth_rewrite.s', dict(zip(('V0', 'V1', 'V2', 'V3'), b'0099'))), ('eth_limit.s', {'LIMIT': 99})
+
+
+def ethernet_start(b, wires=False, program=REWRITE, **equ):
+    name, values = program
+    text = ''.join(p.read_text(encoding='utf8') for p in (FIRMWARE / name, FPGA / 'eth_send.s'))
+    b.load(text, lane_owner=0b0100, **values, **equ)
     b.judge(0 if wires else B.UI3_UO5)
 
 
 def ethernet_send(b, frame, damage=False):
-    """The sender waits in the chip. Returns the status word of the rewriter once the frame has left."""
+    """The sender waits in the chip."""
     if damage:
         x = bytearray(frame + zlib.crc32(frame).to_bytes(4, 'little'))
         x[60] ^= 1
@@ -170,7 +175,6 @@ def ethernet_send(b, frame, damage=False):
     padded = frame + b'\0'
     b.chip.write(1, 0, [padded[i] | padded[i + 1] << 8 for i in range(0, len(frame), 2)])
     b.chip.push(1, len(frame) | (0x8000 if damage else 0))
-    return b.chip.pop()[1]
 
 
 def ethernet(b, seconds, wires=False):
@@ -182,10 +186,28 @@ def ethernet(b, seconds, wires=False):
         damage = n % 5 == 0
         bad += damage
         ethernet_send(b, udp_frame(b'price = 0100, frame %06d, changed while it passed' % n), damage)
+        b.chip.pop()                              # the rewriter's word: the frame has left
         if n % 20 == 0:
             print(f'{n} frames sent, {bad} of them damaged: the port must count {bad} errors and deliver {n - bad}')
         time.sleep(.05)
     return True
+
+
+def limit(b, seconds, wires=False):
+    ethernet_start(b, wires, LIMIT)
+    print('Orders at prices from 90 to 109. The limit is 99: the port must deliver those up to 99 and count the others as errors.')
+    start, n, stopped, right = time.time(), 0, 0, True
+    while time.time() - start < seconds:
+        price = 90 + n * 7 % 20
+        n += 1
+        ethernet_send(b, udp_frame(b'price = %04d, order %06d' % (price, n)))
+        time.sleep(.02)
+        told = b.chip.read(2, 1)[0] >> 8 & 15     # words in the host queue: one for each frame that the chip stopped
+        right &= told == (price > 99) and (not told or b.chip.pop()[1] == 8)
+        stopped += told
+        if n % 20 == 0:
+            print(f'{n} orders sent, the chip stopped {stopped}: the port must deliver {n - stopped}')
+    return right
 
 
 def listen():
@@ -200,7 +222,7 @@ def listen():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices='selftest soak modbus i2c ethernet listen'.split())
+    p.add_argument('what', choices='selftest soak modbus i2c ethernet limit listen'.split())
     p.add_argument('--port', help='serial port of the board')
     p.add_argument('--a', help='modbus: port that sends')
     p.add_argument('--b', help='modbus: port that receives')
@@ -221,7 +243,8 @@ def main():
           'soak': lambda: soak(b, seconds, a.wires, a.bypass, a.csv)[1],
           'modbus': lambda: modbus(b, a.a or a.b, a.b or a.a),
           'i2c': lambda: i2c(b),
-          'ethernet': lambda: ethernet(b, seconds, a.wires)}[a.what]()
+          'ethernet': lambda: ethernet(b, seconds, a.wires),
+          'limit': lambda: limit(b, seconds, a.wires)}[a.what]()
     print('PASS' if ok else 'FAIL')
     return 0 if ok else 1
 

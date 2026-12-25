@@ -143,7 +143,7 @@ def clean(c): return not (c['forged'] or c['lost'] or c['wrong'] or c['missing']
 
 @cocotb.test()
 async def soak_inside(dut):
-    """Back-to-back frames, a quarter damaged, a quarter to another port. No wires."""
+    """Back-to-back frames, a quarter damaged, a quarter that must pass untouched. No wires."""
     c, delay, _ = await soak(dut, B.UI3_JUDGE | B.LISTEN_INSIDE | B.DAMAGE | B.OTHER, 9000, lenmask=63)
     assert clean(c) and c['ok_good'] > 40 and c['ok_bad'] > 10 and delay == (12, 12)
 
@@ -320,21 +320,43 @@ async def i2c_demo(dut):
     assert found == [0x50] and data == bytes(memory[0x10:0x14]) and period > 2490
 
 
-def manchester(edges):
-    """Bits from (time, level) edges, ns."""
-    last, bits = None, []
-    for t, v in edges:
-        if last is None or t - last > 145: bits, last = [v], t
-        elif t - last > 72:
-            bits.append(v)
-            last = t
-    return bits
+async def watch(dut, edges):
+    """Collects what happens on the two cable pins."""
+    while True:
+        await First(dut.eth_p.value_change, dut.eth_n.value_change)
+        await ReadOnly()
+        edges.append((get_sim_time('ns'), int(dut.eth_p.value), int(dut.eth_n.value)))
+
+
+def read_cable(edges):
+    """The frames from their first address byte on, and the link pulses. A decoder of its own: it shares nothing with the chip."""
+    bursts = [[edges[0]]]                            # separated by a microsecond without an edge
+    for e in edges[1:]:
+        if e[0] - bursts[-1][-1][0] > 1000: bursts.append([])
+        bursts[-1].append(e)
+    pulses, frames = [b for b in bursts if len(b) == 2 and b[0][1:] == (1, 0) and b[1][1:] == (0, 0)], []
+    for b in (b for b in bursts if len(b) > 50):
+        assert all(p != n for _, p, n in b[:-1]) and b[-1][1:] == (0, 0), 'the pair must be opposite, then idle'
+        assert 250 <= b[-1][0] - b[-2][0] <= 500, 'end of frame'
+        last, bits = None, []
+        for t, v, _ in b[:-1]:                       # Manchester: the edge in the middle of each bit
+            if last is None or t - last > 145: bits, last = [v], t
+            elif t - last > 72:
+                bits.append(v)
+                last = t
+        first = next(i for i in range(len(bits)) if bits[i:i + 8] == [1, 0, 1, 0, 1, 0, 1, 1]) + 8
+        frames.append(bytes(sum(bits[k + j] << j for j in range(8)) for k in range(first, len(bits) - 7, 8)))
+    assert len(pulses) + len(frames) == len(bursts), 'something else on the cable'
+    return frames, pulses
+
+
+def valid(frame): return zlib.crc32(frame[:-4]).to_bytes(4, 'little') == frame[-4:]
 
 
 @cocotb.test()
 async def ethernet_demo(dut):
     """demo.py ethernet: the chip sends a frame, rewrites it on the way out, and keeps the link alive between frames.
-    A damaged frame stays damaged. Judged from the two cable pins by a decoder of its own, zlib and scapy."""
+    A damaged frame stays damaged. Judged from the two cable pins, by zlib and scapy."""
     pc, edges = await start(dut), []
     f = demo.udp_frame(b'price = 0100, changed while it passed')
     p = Ether(f)
@@ -342,38 +364,40 @@ async def ethernet_demo(dut):
     del p[IP].chksum
     assert p[UDP].dport == 5000 and IP(bytes(p[IP])).chksum == header
 
-    async def watch():
-        while True:
-            await First(dut.eth_p.value_change, dut.eth_n.value_change)
-            await ReadOnly()
-            edges.append((get_sim_time('ns'), int(dut.eth_p.value), int(dut.eth_n.value)))
-
     @bridge
     def go():
-        b = connect(pc)
+        b, words = connect(pc), []
         demo.ethernet_start(b, QUIET=1000)           # a link pulse after 0.27 ms of silence instead of 16
-        return demo.ethernet_send(b, f), demo.ethernet_send(b, f, damage=True), b.chip.alarms()
-    cocotb.start_soon(watch())
+        for damage in (False, True):
+            demo.ethernet_send(b, f, damage)
+            words.append(b.chip.pop()[1])
+        return words, b.chip.alarms()
+    cocotb.start_soon(watch(dut, edges))
     status = await go()
     await Timer(1000, 'us')
 
-    bursts = [[edges[0]]]                            # separated by a microsecond without an edge
-    for e in edges[1:]:
-        if e[0] - bursts[-1][-1][0] > 1000: bursts.append([])
-        bursts[-1].append(e)
-    frames = [b for b in bursts if len(b) > 50]
-    pulses = [b for b in bursts if len(b) == 2 and b[0][1:] == (1, 0) and b[1][1:] == (0, 0)]
+    out, pulses = read_cable(edges)
     width = {round(b[1][0] - b[0][0]) for b in pulses}
-    dut._log.info(f'>> {len(frames)} frames, {len(pulses)} link pulses, {width} ns wide, status {status}')
-    assert len(frames) == 2 and len(pulses) >= 3 and width == {100} and status == (0, 0, [])
-    out = []
-    for b in frames:
-        assert all(p != n for _, p, n in b[:-1]) and b[-1][1:] == (0, 0), 'the pair must be opposite, then idle'
-        assert 250 <= b[-1][0] - b[-2][0] <= 500, 'end of frame'
-        bits = manchester([(t, p) for t, p, _ in b[:-1]])
-        first = next(i for i in range(len(bits)) if bits[i:i + 8] == [1, 0, 1, 0, 1, 0, 1, 1]) + 8
-        out.append(bytes(sum(bits[k + j] << j for j in range(8)) for k in range(first, len(bits) - 7, 8)))
+    dut._log.info(f'>> {len(out)} frames, {len(pulses)} link pulses, {width} ns wide, status {status}')
+    assert len(out) == 2 and len(pulses) >= 3 and width == {100} and status == ([0, 0], [])
     wrpcap('ethernet_demo.pcap', out, linktype=1)    # what a network port would see, for Wireshark
-    good = [zlib.crc32(x[:-4]).to_bytes(4, 'little') == x[-4:] for x in out]
-    dut._log.info(f'>> {out[0][42:-4]} valid {good[0]}; the damaged one valid {good[1]}')
-    assert good == [True, False] and out[0][:-4] == f[:50] + b'0099' + f[54:]
+    dut._log.info(f'>> {out[0][42:-4]} valid {valid(out[0])}; the damaged one valid {valid(out[1])}')
+    assert [valid(x) for x in out] == [True, False] and out[0][:-4] == f[:50] + b'0099' + f[54:]
+
+
+@cocotb.test()
+async def limit_demo(dut):
+    """demo.py limit: of the orders on the cable, exactly those up to the limit are valid, and the chip reports the others."""
+    pc, edges = await start(dut), []
+    demo.time = simulated_time(10000)
+
+    @bridge
+    def go(): return demo.limit(connect(pc), .24)    # an order every 20 ms
+    cocotb.start_soon(watch(dut, edges))
+    assert await go()
+    await Timer(100, 'us')
+    out, _ = read_cable(edges)
+    prices = {x[50:54].decode(): valid(x) for x in out}
+    dut._log.info(f'>> {prices}')
+    assert len(prices) == len(out) >= 10 and set(prices.values()) == {True, False}
+    assert all(ok == (int(price) <= 99) for price, ok in prices.items())
