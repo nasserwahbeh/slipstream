@@ -1,10 +1,10 @@
 name: pages
-# Publishes the browser version of the chip (web/) and the layout, which Tiny Tapeout's 3D viewer can then open.
+# Publishes the browser version of the chip (web/), the film, and the layout, which Tiny Tapeout's 3D viewer can then open.
 # Works once the repository is public and Settings > Pages > Source is "GitHub Actions". Start it by hand the first time.
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'gds/**']
+    paths: ['web/**', 'gds/**', 'film/**']
   workflow_dispatch:
 
 concurrency:
@@ -24,7 +24,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: mkdir site && cp web/index.html site/ && cp gds/*.oas site/slipstream.oas
+      - run: mkdir site && cp web/index.html film/film.mp4 site/ && cp gds/*.oas site/slipstream.oas
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
