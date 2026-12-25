@@ -1,0 +1,40 @@
+name: checks
+# Every check of docs/VERIFICATION.md except the layout, which the gds workflow makes
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint and proofs
+            run: scripts/lint.sh && python formal/run.py
+          - name: random tests against references
+            run: python test/asm_fuzz.py && python test/cosim/cosim.py 400 4000 && test/lane/run.sh 1500
+          - name: tests at the pins
+            run: LIMIT=1500 test/run.sh all
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install the Python packages and the open source chip tools
+        run: |
+          pip install -r test/requirements.txt
+          curl -sSfL https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-18/oss-cad-suite-linux-x64-20261218.tgz | tar xz -C "$HOME"
+      - name: ${{ matrix.name }}
+        shell: bash
+        run: |
+          # the suite brings its own Python, which has no cocotb: keep ours in front
+          export PATH="$(dirname "$(which python)"):$HOME/oss-cad-suite/bin:$PATH"
+          ${{ matrix.run }}
