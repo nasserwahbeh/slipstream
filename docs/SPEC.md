@@ -153,6 +153,8 @@ A lane is not tied to the life of its owner: it keeps running when the thread st
 
 **Output.** *Follow* (retime 0): a symbol leaves when a new one enters and more than LAG are held. *Retime*: once more than LAG are held, one leaves every PER clocks. LAG is 0 to 47. On async lines, follow needs LAG 0 or a whole number of characters, and retime needs LAG x PER above GAP, or it runs dry before the end is noticed.
 
+**Between frames** the output is high; with aux mode 1 both pins are low. After the last cell of a Manchester frame the line first stays high: at PER 6, 4.5 bit times from the last rising edge if the last bit was 1, and 3.8 if it was 0. Ethernet marks the end of a frame this way, with 2.5 to 4.5 bit times ([US 6,222,852](https://patents.google.com/patent/US6222852B1/en)). MODE bit 8 inverts all of this.
+
 ## 6. Editing and the checksum
 
 For each covered symbol with input bit `b`, the lane picks an error bit `e` and sends `b ^ e`.

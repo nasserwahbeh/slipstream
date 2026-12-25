@@ -26,9 +26,10 @@ def others():
         Ether(**MACS) / IP(**ADDR, proto=2, options=[IPOption_Router_Alert()]) / data)]
 
 def pair_ok(rec, frames):
-    """uo2 and uo3 drive a line pair: opposite while a frame is sent, both low between frames."""
+    """uo2 and uo3 drive a line pair: opposite while a frame is sent, both low between frames. A frame ends high for 2.5 to 4.5 bit times."""
     p = [x >> 8 & 3 for x in rec]; busy = [i for i in range(1, len(p)) if bool(p[i]) != bool(p[i - 1])]
-    return 3 not in p and {1, 2} <= set(p) and len(busy) == 2 * frames
+    high = [next(n for n in range(99) if p[end - 1 - n] != 1) for end in busy[1::2]]          # clocks since the last rising edge
+    return 3 not in p and {1, 2} <= set(p) and len(busy) == 2 * frames and all(15 <= n <= 27 for n in high)
 
 async def play(b, frames, out=8, ppm=0, jitter=0, seed=1, gaps=None):
     """Send frames into ui3, return (frames seen on uo2, sample index where each input began)."""
@@ -123,13 +124,14 @@ async def link(dut):
 
 @cocotb.test()
 async def stress(dut):
-    """Clock error of +-200 ppm and 12 ns of edge jitter, long and short frames."""
+    """Every edge up to 13.5 ns early or late, the most that 802.3 (14.3.1.3.1) asks a receiver to accept. A clock 200 ppm off drifts
+    through all phases during the long frame; with equal clocks each short frame starts 2.1 ns further on. JITTER=20 in the environment breaks it."""
     b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_rewrite')
-    R = random.Random(3)
-    for ppm, jit in ((200, 12), (-200, 12)):
-        sent = [frame(bytes(R.randrange(256) for _ in range(n))) for n in (400, 18, 120)]
-        got, *_ = await play(b, sent, ppm=ppm, jitter=jit, seed=ppm)
-        assert [fcs_ok(g) for g in got] == [True] * 3, (ppm, [len(g) for g in got])
+    R = random.Random(3); jitter = float(os.environ.get('JITTER', 13.5))
+    for ppm, sizes in ((200, (700, 18)), (-200, (700, 18)), (0, (60,) * 8)):
+        sent = [frame(bytes(R.randrange(256) for _ in range(n))) for n in sizes]
+        got, *_ = await play(b, sent, ppm=ppm, jitter=jitter, seed=ppm, gaps=[9602.1] * len(sizes))
+        assert [fcs_ok(g) for g in got] == [True] * len(sizes), (jitter, ppm, [len(g) for g in got])
         assert all(g[50:54] == b'\xde\xad\xbe\xef' for g in got)
 
 @cocotb.test()

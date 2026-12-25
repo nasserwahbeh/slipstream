@@ -48,7 +48,7 @@ One run: 9,029 Manchester and 8,992 async frames passed through, 9,076 sent, 4,5
 
 | Test | Judged by |
 |---|---|
-| Ethernet rewrite, tail mode, send, receive | Own Manchester decoder, zlib, scapy. Also +-200 ppm, and up to 12 ns of edge jitter (the standard asks a receiver for 13.5 ns) |
+| Ethernet rewrite, tail mode, send, receive | Own Manchester decoder, zlib, scapy. The rewriter also with a clock 200 ppm off and every edge up to 13.5 ns early or late, the most that 802.3 (14.3.1.3.1) asks a receiver to accept. With `JITTER=16` in front of the command it still passes, with 20 it fails |
 | Link pulses between frames | 100 ns wide; 40 of 40 frames that begin just before, during or after one arrive valid |
 | Ordinary network traffic through the rewriter: ARP, IPv6, ICMP, TCP, VLAN, fragments and others, some with the port number at the same place | Every bit passes unchanged, and no alarm |
 | Limit check on orders (`eth_limit.s`) | Orders above the limit, unreadable prices and fragments arrive with one byte inverted and a bad checksum, also if noise had flipped any one bit of that byte. Had it flipped all eight, only the alarm would tell. All else passes unchanged |
@@ -93,5 +93,5 @@ All this checks logic, not delays. Delays are covered by static timing at all th
 ## What is not verified
 
 - No hardware run, so no measured pad delays. The 0.2 us delay excludes the pads and Tiny Tapeout's multiplexer (about 10 ns, their estimate). The [FPGA build](../fpga/README.md) meets 60 MHz and passes its own simulation, but no board has run it yet.
-- No real Ethernet, USB or CAN equipment has been connected.
+- No real Ethernet, USB or CAN equipment has been connected. One thing to watch there: the pulse that ends an Ethernet frame lasts up to 4.5 bit times at the pin, which is as long as it may be.
 - Glitches on the pads during power-up were not studied.
