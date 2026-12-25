@@ -36,3 +36,35 @@ Newest last. Every entry says what was expected, what happened, and what changed
 23. **My own bring-up note was unsafe:** it wired a chip output to a pin that the demo board's microcontroller also drives. The self test now loops back through the chip's own pad.
 24. **Final layout t5:** slow-corner setup slack rose from 0.20 to 2.52 ns, capacitance violations fell to 0, LVS matches, precheck 10 of 10.
 25. **Clean-clone check:** scripts committed from Windows had lost their executable flag, so the documented commands failed for anyone else. Fixed.
+
+## 2026-12-24 and 25: trying to break it
+
+Two independent reviews of the RTL, one search for earlier work, and an attack on the main claim. The attack was the most useful day of the project.
+
+26. **The headline claim was false.** It said: "A firmware bug can lose a frame, but it cannot forge one." The proof behind it (`A xor B = S`) was right; the sentence said more than the proof. Two one-instruction changes to the Ethernet program break it:
+    - Pay the correction 14 bytes too early: the frame leaves with a *valid* checksum and four wrong bytes nobody named. No flag was raised.
+    - Never pay it: a frame damaged in exactly the bits that are overwritten leaves valid. A flag was raised, but the program could clear it.
+
+    *Change:* the claim is now a **promise plus an alarm** (SPEC section 6). The lane raises the alarm when a correction is still owed at the end, when a frame goes on after it was paid, or when anything that came in is dropped. The host port keeps it, and no instruction can clear it. Nine flip-flops in all: three per lane and three in the host port.
+27. **The new promise is proved for every program**, which the old one could not be. The proof ran out of time with one solver and takes three seconds with two others. Both now run every time. Ten new planted bugs, all caught.
+28. **The lane had no random test of its own.** The reviewer wrote one and found eight faults in transmit and at the end of frames that no test of mine had touched:
+    - A checksum that did not fill whole characters never ended, and the host could not stop it.
+    - Two short messages in a row were sent as one, with a valid checksum over both. The shipped UART program did this.
+    - Tail mode did not work on asynchronous lines.
+    - The marker for the end of a frame could be missing, so a program could wait for ever.
+
+    *Change:* all fixed, and the lane now has a fuzzer with its own reference (`test/lane/`): every output bit, cell length, flag and alarm of about 31,500 random frames.
+29. **The host port could write a program word to the wrong place.** If all four threads ran, the write waited without a word and its address changed underneath it. The existing comparison left the host port out, so nothing could notice. *Change:* refused at once, proved, and the lock-step comparison now has a random host.
+30. **The board driver broke on the second program.** Loading Ethernet and then the UART left the lane driving the UART's pin. *Change:* the driver runs a 28-word clean-up program first (`sw/board/clean.s`).
+31. **The assembler accepted wrong text**, for example `.org 64 + 8` as 64. *Change:* 36 faulty programs that it must refuse, and 50,000 random instructions against a second encoder.
+32. **The draw could no longer be repeated once the RTL changed**, because it hashed the current files. *Change:* it hashes the frozen commit. Every later change to the hardware is listed with its reason in `heldout/CHANGES.md`.
+33. **I counted my own protocols wrong.** The README said 12. There are 11, and they are now named.
+34. **A planted fault ate the computer.** One faulty lane sent for ever, the fuzzer recorded all of it, and Linux killed processes at 7.6 GB. The results of that run could not be trusted and were thrown away. *Change:* memory limits, and at most four proofs at a time.
+35. **A third reviewer checked every sentence of the documents** against the chip and found fourteen that were wrong, too strong or without evidence. *Change:* each was corrected, or made true:
+    - *"USB, device 0.8% off frequency"* was never tested. The test forgot to pass the clock error to its model, and with it the firmware failed: one jump went to the wrong label. Both fixed; it now works up to 1.5% either way.
+    - *"Every I2C timing limit"* was seven of them. The target moved its data 1.08 us after the clock, the limit is 0.9. It now decides while the clock is still high and moves 0.35 to 0.38 us after it, and the test checks ten limits.
+    - *The proofs said nothing* about parity, about the registers behind the edit stage, about the wire between the alarm and the host port, or about a thread configuring a lane it does not own. Two faults in those places passed every check I had. Now proved, with six more planted bugs.
+    - *Ethernet between two real ports* would have lost its link, because nobody sent link pulses. The rewriter now sends one every 16 ms of silence, without an extra pin: it switches the lane off for 0.6 us. Frames that begin at that moment still arrive whole.
+36. **I first explained two uncaught faults away as harmless.** Side by side with the correct lane, one was: 144,000 frames without a difference. The other showed when a frame ended after less than one bit of silence, a setting the specification forbids. It now says so in the specification instead of in my head.
+37. **Two more rounds of fault injection,** 100 new faults each: 93 and 95 were caught at first. Seven of the twelve survivors were gaps in my tests, closed since. Four change nothing that matters, and one needs a setting that the specification forbids.
+38. **The chip runs on an FPGA board in simulation.** `fpga/` holds a build for a Lattice board at the real 60 MHz, with a judge that sends frames at line rate and checks every bit. It has not been loaded into a board yet.

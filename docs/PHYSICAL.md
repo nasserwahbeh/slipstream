@@ -1,5 +1,7 @@
 # Physical design
 
+> This page describes the layout of 18 December. The RTL was corrected since then, and the layout of the corrected version is being built.
+
 Final layout `t5`: 8x4 tiles (1724.16 x 710.64 um), IHP SG13CMOS5L, LibreLane 3.1.0rc1, PDK `e73adb40`, Tiny Tapeout tools for shuttle `ttihp27a`.
 
 ![Layout](img/layout.png)

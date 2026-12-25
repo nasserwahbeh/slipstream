@@ -1,61 +1,85 @@
 # Verification
 
-Each claim has a check that has been run, and for the important ones a deliberate fault that the check must catch. `scripts/check_all.sh` runs all of it except the layout.
+Each claim has a check that has been run, and for the important ones a deliberate fault that the check must catch. `scripts/check_all.sh` runs sections 1 to 4, and the `checks` workflow does the same on GitHub. Fault injection (section 5) and the tests on the final gates (section 6) are separate commands.
 
 ## 1. Proofs on the real RTL
 
-`python formal/run.py` (SymbiYosys, induction, unbounded in time). Program, memory contents, pins, edits and configuration are all free.
+`python formal/run.py` (SymbiYosys, induction, unbounded in time). Program, memory contents, pins, edits and configuration are all free. Five tasks, each proved by two solvers, Bitwuzla and Boolector, in half a minute altogether.
 
 | Claim | Property |
 |---|---|
-| The correction always equals the damage done | `honest`: receiver checksum over the input, xor the same over the output, equals S |
+| **The promise** ([SPEC section 6](SPEC.md#the-promise)): without an alarm | |
+| - the frame is valid exactly if it was | `valid` |
+| - it leaves whole | `whole`, `lost` |
+| - only named bits and the last WIDTH covered bits differ, and parity bits that follow from them | `local`, `parity` |
+| The correction always equals the damage done: receiver checksum over the input, xor the same over the output, equals S | `honest` |
 | With no edits, every bit leaves as it came | `clean` |
-| A release pays the correction out in full | `paying`, `paid` (polynomial left-aligned, as the spec requires) |
-| Symbols leave in the order and with the value they entered | `order`, `same` |
-| Transmit bytes leave in order and unchanged | `border` |
-| Edits cannot change when anything leaves | Two lanes with the same input and different edits stay in step: `same_state` |
+| A release pays the correction out in full (polynomial left-aligned, as the spec requires) | `paying`, `settled` |
+| Symbols leave in the order and with the value they entered; framing is never touched | `order`, `same`, `plain` |
+| The level a lane drives is exactly the bit that left its edit stage, until the next one leaves | `level`, `hold`, `first_half`, `second_half` |
+| Bytes to transmit leave their two-byte buffer in order and unchanged | `border` |
+| Edits cannot change when anything leaves: two lanes with the same input and unrelated edits, releases and reads stay in step | `lane_timing.v` |
 | A thread's registers, flags and pc change only in its own slot | `own` |
-| A pin moves only for a thread allowed to move it | `fence` |
+| Only its owner can configure a lane, give it bytes or take its tap entries | `owner0`, `owner1` |
+| A pin changes only when a thread that may use it names it in the action it fires | `fence` |
+| A pad shows lane 0, else lane 1, else the threads, then open drain | `drain`, `pad` |
+| An alarm reaches the host port, and stays until the host writes a 1 to it | `passed_on`, `kept` |
+| A program write from the host lands where it was sent, or is refused; a lost queue word is reported | `where`, `told` |
 
-Cover checks confirm that editing and a full release can really happen, so the proofs are not about an empty case. **15 planted bugs each stop the matching proof from going through.** They are listed in `formal/run.py`.
+**The proofs can fail.** 37 planted bugs each stop the matching proof from going through; 14 of them concern the promise or the alarm. Cover checks confirm that the interesting cases really happen, for example a frame that leaves valid although a program changed bits nobody named, which only the alarm shows.
 
-Limits: the proofs use a synchronous view of reset, and treat the falling-edge input samples as arbitrary values. `own` covers registers, flags, the loop counter and pc, not the shared data memory or queues, which threads share on purpose.
+Limits: the proofs use a synchronous view of reset, and treat the falling-edge input samples as arbitrary values. `own` covers registers, flags, the loop counter and pc, not the shared data memory or queues, which threads share on purpose. The host port proof assumes SPI edges at least three clocks apart. No proof covers the recovery of bits from the wire, the second pin of a pair, or the threads' arithmetic, timers and events; sections 2 to 4 test them.
 
 ## 2. Model against RTL
 
-`python test/cosim/cosim.py 600 4000` runs random programs on the RTL and on a Python model written from the spec. Every register, flag, pc, timer, queue level and pin must match on every clock. 600 of 600 programs matched over 2.4 million clocks, with every opcode used. The lanes are not in this model; sections 1 and 3 cover them.
+`python test/cosim/cosim.py 400 4000` runs random programs on the RTL and on a Python model written from the spec, while a random host starts and stops threads, fills and empties queues and reads and writes both memories. Every register, flag, pc, timer, queue level and pin must match on every clock. The lanes are not in this model; sections 1, 3 and 4 cover them.
 
-## 3. Tests at the pins
+`python test/asm_fuzz.py` checks the assembler: 50,000 random instructions against a second encoder written from the spec, and 36 faulty programs that it must refuse.
 
-These load firmware through the SPI port of the full chip. The decoders share no code with the chip.
+## 3. Random frames through a lane
+
+`test/lane/run.sh` compiles one lane with Verilator and sends it random frames with random settings: both line codes, clock error, jitter, inverted pins, every checksum width, random polynomials, overlapping and late edits, corrections at the end or in the wrong place, breaks and wrong parity. A reference written from the spec says what must come out: every bit, the exact length of every cell, tap entries, positions, flags and the alarm.
+
+One run: 9,029 Manchester and 8,992 async frames passed through, 9,076 sent, 4,500 Ethernet frames with 53,032 edits written while they pass. No difference.
+
+## 4. Tests at the pins
+
+`test/run.sh all`. These load firmware through the SPI port of the full chip. The decoders share no code with the chip.
 
 | Test | Judged by |
 |---|---|
-| Ethernet rewrite, tail mode, send, receive | Own Manchester decoder, zlib, scapy. Also +-200 ppm and 12 ns of edge jitter |
+| Ethernet rewrite, tail mode, send, receive | Own Manchester decoder, zlib, scapy. Also +-200 ppm, and up to 12 ns of edge jitter (the standard asks a receiver for 13.5 ns) |
+| Link pulses between frames | 100 ns wide; 40 of 40 frames that begin just before, during or after one arrive edited and valid |
+| Programs that break the promise: correction in the wrong place, never paid, frame given up, replaced or run dry | The same, and the alarm at the pin and in the host port |
 | Modbus rewrite | Own UART decoder, parity, CRC check value `0x4B37` |
 | UART | Majority-vote decoder, sender 2% slow |
-| SPI controller, modes 0-3, and target | Slave model with setup-time check; target up to 3.75 MHz |
-| I2C controller and target | Every I2C timing limit at 100 and 400 kHz, clock stretching, repeated START, NACK |
-| USB low speed | Independent NRZI and stuffing, device 0.8% off frequency, CRC16 |
+| SPI controller in modes 0 to 3, target in mode 0 | Slave model with setup-time check; target up to 3.75 MHz |
+| I2C controller and target | Setup, hold, data-valid, clock and bus-free times at 100 and 400 kHz, clock stretching, repeated START, NACK |
+| USB low speed | Independent NRZI and stuffing, device up to 1.5% fast or slow, CRC16 |
 | CAN | Node that checks stuffing and CRC-15, acknowledges, stays silent, or wins arbitration |
 | JTAG, SWD, 1-Wire, WS2812 | State machine models of each device |
-| Host port | Memories, refusals, replacing one thread while another keeps exact time |
+| Host port and board driver | Memories, refusals, broken and long transfers, races, replacing one thread while another keeps exact time, one program after another |
 | Eight held-out protocols | Decoders written from each protocol's description |
 
 NEC and RC5 are simulated with time compressed eight times.
 
-## 4. Would the tests notice a fault?
+## 5. Would the checks notice a fault?
 
-`python test/mutate.py 100 11` plants random small faults in the RTL. First round: **91 of 100 caught**. The survivors showed which features had no test, and those tests now exist. A second round with fresh faults (seed 22) caught **89 of 100**. Of its 11 survivors, two sit in logic that a proof shows can never run, and others led to `test_more:gaps` and a proof of the transmit byte queue. The survivors are not hidden: rerun the command to see each one.
+`python test/mutate.py 100 41` plants 100 random small faults in the RTL, one at a time, and runs the checks above on each. 41 is the seed; [test/faults](../test/faults/) lists every fault and what caught it. I read each survivor by hand.
 
-## 5. After layout
+| Seed | Caught at first | The survivors |
+|---|---|---|
+| 41 | 93 of 100 | Five showed gaps in the tests, closed since. One shows only with a GAP that the specification forbids. One changes nothing that can be seen |
+| 42, after closing those | 95 of 100 | Two gaps, closed since. One starts the clock recovery 4 ns late, which it tolerates. Two change a value in an idle lane that is written again before it is used |
 
-`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. Sixteen pass on layout t5: host port and live reload, the board driver, Ethernet (rewrite, stress, tail, send and receive), UART, SPI in all modes, I2C controller and target, Modbus rewrite, USB, CAN, the lane flags, and LIN from the held-out set.
+## 6. After layout
+
+`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. Sixteen pass on the layout of 18 December. The run on the layout of the corrected RTL follows.
 
 These check logic, not delays. Delays are covered by static timing at all three corners. See [PHYSICAL.md](PHYSICAL.md) for LVS, DRC and precheck.
 
 ## What is not verified
 
-- No hardware run, so no measured pad delays. The 0.2 us delay excludes the pads and Tiny Tapeout's multiplexer (about 10 ns, their estimate).
+- No hardware run, so no measured pad delays. The 0.2 us delay excludes the pads and Tiny Tapeout's multiplexer (about 10 ns, their estimate). The [FPGA build](../fpga/README.md) meets 60 MHz and passes its own simulation, but no board has run it yet.
 - No real Ethernet, USB or CAN equipment has been connected.
 - Glitches on the pads during power-up were not studied.

@@ -1,12 +1,12 @@
 # Slipstream
 
-**A programmable protocol chip that can change a message while it is still passing through, and keep its checksum honest.**
+**A programmable protocol chip that changes a message while it passes through, and corrects its checksum on the way.**
 
-- **Live rewriting at 10 Mbit/s Ethernet speed**, adding 0.2 us. Collecting and resending the shortest frame takes 57.6 us.
-- **Proved for every program you can load:** a good frame stays good and a damaged frame stays damaged. A firmware bug can lose a frame, but it cannot forge one.
-- **Speaks 12 protocols from firmware**, plus 8 more picked by a draw after the hardware was frozen. None of the 8 needed a hardware change.
+- **Live rewriting at 10 Mbit/s Ethernet speed.** A *lane*, the hardware path from one pin to another, changes bytes of a frame while it passes and adds 0.2 us. Collecting and resending even the shortest frame takes 57.6 us.
+- **Proved for every program you can load:** a frame leaves a lane exactly as valid as the lane received it, by the CRC you set. If not, the chip raises an alarm that no program can clear.
+- **11 protocols in firmware:** UART, SPI, I2C, 10BASE-T Ethernet, low-speed USB, CAN (sending), JTAG, SWD, 1-Wire, WS2812 and Modbus. **Eight more,** picked by hash from a list of 20 that I wrote, needed no hardware change.
 
-Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles. The final layout meets 60 MHz at every corner and passes all 10 checks of the official precheck.
+Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles, 60 MHz.
 
 ![A frame rewritten in flight](docs/img/rewrite.svg)
 
@@ -30,6 +30,12 @@ frame 1: 76 bytes, FCS in True out True
 frame 2: 106 bytes, FCS in False out False
 frame 3: 64 bytes, FCS in True out True
 delay through the chip: 12 clocks = 200 ns = 2.00 bit times
+```
+
+Then load a faulty program, one instruction different. Its frame leaves with a valid checksum and four wrong bytes, so no receiver can tell from the checksum. The alarm tells:
+
+```sh
+make COCOTB_TEST_MODULES=test_robust COCOTB_TEST_FILTER=alarm_misplaced
 ```
 
 ## Write a program
@@ -60,14 +66,15 @@ The final layout, gate netlist and precheck results are in [gds/](gds/).
 
 | | |
 |---|---|
-| [Write-up](docs/WRITEUP.md) | The idea, the guarantee, the limits |
+| [Write-up](docs/WRITEUP.md) | The idea, the promise, the limits |
 | [Specification](docs/SPEC.md) | Instructions, registers, exact timing |
 | [Verification](docs/VERIFICATION.md) | Every claim, its check and the command to repeat it |
 | [Physical design](docs/PHYSICAL.md) | Layout, timing, power |
+| [FPGA build](fpga/README.md) | The same chip on a Lattice board at 60 MHz, next to a judge that checks every bit. Ready to load, not yet tried on a board |
 | [Journal](docs/JOURNAL.md) | What went wrong and what changed |
 | [AI use](docs/AI.md) | What AI did, and the steps taken against its mistakes |
 
-Run every check with `scripts/check_all.sh` (Linux, with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
+`scripts/check_all.sh` runs the proofs, the random tests and the tests at the pins in about four minutes (Linux, with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
 
 ## Licence
 

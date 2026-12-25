@@ -1,46 +1,73 @@
 # Slipstream
 
-**Change a message while it is still passing through the chip, and keep its checksum honest. Proved for every program you can load.**
+**Change a message while it is still passing through the chip, and correct its checksum on the way.**
 
-Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it can rewrite chosen bytes of a frame and correct the checksum before the frame has finished arriving.
+Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it rewrites chosen bytes of a frame while the frame passes, two bit times behind the input, and corrects the checksum at its end.
 
 ![A frame rewritten in flight](img/rewrite.svg)
 
 ## The idea in one minute
 
-A checksum (CRC) covers the whole frame, so changing a byte should mean collecting the frame, editing it and computing a new checksum. That costs a full frame of delay: 57.6 us for the shortest Ethernet frame.
+A checksum (CRC) covers the whole frame, so whoever changes a byte must also fix the checksum. There are two usual ways:
 
-But a CRC is linear. If some bits are flipped, the change in the checksum depends only on **which bits were flipped**, not on the rest of the frame. So the chip keeps one small register, the *correction*, that follows only the flips. When the checksum field passes, the correction is applied to it. Nothing else is stored.
+- **Collect the frame, edit it, send it again.** That costs a full frame of delay: 57.6 us for the shortest Ethernet frame.
+- **Compute a new checksum while forwarding.** Fast, but unless the box also checks the old one, a frame that arrived damaged leaves with a valid checksum, and nobody downstream can tell.
 
-This has a consequence that matters more than the speed. The chip never computes a fresh checksum, so it can never put a valid one on damaged data:
+There is a third way. A CRC is linear: if some bits are flipped, the change in the checksum depends only on **which bits were flipped**, not on the rest of the frame. So the chip keeps one small register, the *correction*, that follows only the flips. When the checksum field passes, the correction is applied to it. Apart from the few bits in flight nothing else is stored, and damage that was already there stays visible.
 
-> **A good frame stays good. A damaged frame stays damaged.**
+That trick is old (see [Related work](#related-work)). The question I found interesting is another one: when anybody can load any program into such a chip, what can still be promised about the frames that leave it?
 
-A box that recomputes checksums breaks the second half. It turns a corrupted frame into a valid one, and nobody downstream can tell.
+## The promise
+
+A frame that passes through a *lane*, the hardware path from one pin to another,
+
+1. leaves whole,
+2. has nothing changed but the bits the program named, the parity bits that go with them, and the checksum at its end,
+3. is valid, by the CRC the program set, exactly if it came in valid.
+
+**If a program breaks any of the three, the chip raises an alarm.** The alarm drives a pin and stays until the host clears it. No instruction can suppress or clear it.
+
+This is proved on the real RTL, by induction, for every program, configuration, input signal and frame length, with two solvers, Bitwuzla and Boolector.
+
+### Why the alarm is there
+
+My first version claimed: "A firmware bug can lose a frame, but it cannot forge one." It had a proof, and the proof was right, but it said less than the sentence. Trying to break my own claim showed two ways to do it:
+
+- **Correct the checksum in the wrong place.** Change one instruction so that the correction is applied 14 bytes too early. The frame leaves with a *valid* checksum and four wrong bytes that nobody asked for.
+- **Never correct it.** If a frame that already carries the new bytes is damaged in one of them, it arrives invalid and leaves valid. The same happens whenever the damage has the same checksum as the edit.
+
+In both cases the checksum itself cannot give it away, because it is right. Only the lane knows how it got there. So the lane now watches three things: whether a correction is still owed when the frame ends, whether the frame goes on after the correction was paid, and whether anything that came in was dropped. That costs three flip-flops per lane and three in the host port, and it is what makes the promise true for every program.
+
+### The mathematics
+
+Let A be a receiver's checksum register run over what came in, B the same over what went out, and S the correction register. At every moment of every frame:
+
+    A xor B = S
+
+If S is zero when the frame ends, then A = B, so the output is valid exactly when the input was. A second set of properties shows *where* bits can change: only in positions that an accepted edit names, or while the correction is being paid. Without an alarm, that is at the very end. A separate proof shows that edits cannot change *when* anything leaves.
+
+### What it does not promise
+
+- It is about frames that pass through a lane. A program can also receive a frame and send its own copy with a fresh checksum. No alarm comes then.
+- Valid means valid for the checksum the program set up. A program with the wrong polynomial keeps a promise about the wrong checksum.
+- The chip cannot know whether the program named the right bits.
+- *Whole* means everything after the lane has found the bit clock. The first four bits of an Ethernet preamble are used up for that.
+- The alarm does not hold a bad frame back. It has already left.
+
+The [specification](SPEC.md#the-promise) has the complete list.
 
 ## What it costs
 
 Measured in simulation at the pads, 60 MHz clock:
 
-| Method | Delay added to a 64-byte frame |
-|---|---|
-| Collect, edit, resend | 57.6 us or more |
-| Slipstream, length unknown (*tail* mode) | 4.0 us: it holds the last 38 bits |
-| Slipstream, length read from a header | **0.2 us, two bit times** |
+| Method | Delay added to a 64-byte frame | Earlier damage |
+|---|---|---|
+| Collect, edit, resend | 57.6 us or more | can be checked first |
+| New checksum while forwarding | similar to Slipstream | hidden, unless the old checksum is checked too |
+| Slipstream, length unknown (*tail* mode) | 4.0 us: it holds the last 38 bits | stays visible |
+| Slipstream, length read from a header | **0.2 us, two bit times** | stays visible |
 
-Two modes exist because Ethernet does not announce where the checksum starts. If firmware can read the length from a header, it tells the lane the position. If not, the lane holds the last 38 bits, and when the frame ends the checksum is still inside.
-
-There is a third option that falls out of the mathematics: the correction can be applied to *any* 32 bits after the edit that nobody cares about, such as padding. The original checksum is then right without being touched.
-
-## The guarantee
-
-Let A be a receiver's checksum register run over what came in, B the same over what went out, and S the correction register. The proof shows that at every moment of every frame:
-
-    A xor B = S
-
-Everything follows from that. When S has been paid out it is zero, so A = B: the output is valid exactly when the input was. If firmware makes a mistake and never pays it out, S is not zero, so a good frame comes out *invalid* and is rejected. **A firmware bug can lose a frame, but it cannot forge one.**
-
-The proof is on the real RTL, unbounded in time, with the polynomial, the edits, the data and the timing all left free. Two companion proofs show that edits cannot change *when* anything leaves, and that one thread cannot touch another's registers or pins.
+Two modes exist because Ethernet does not announce where the checksum starts. If firmware can read the length from a header, it tells the lane the position. If not, the lane holds the last 38 bits, and when the frame ends the checksum is still inside. In tail mode the lane finds the place itself, so the program needs no position. If it writes one anyway, or holds too few bits, the alarm tells.
 
 ## How the chip works
 
@@ -61,24 +88,31 @@ The same lane covers four jobs, because each is a stream between two ends:
 
 ## Flexibility: what it was not designed for
 
-The main protocols were in mind while I designed the chip: UART, SPI (all four modes, controller and target), I2C (controller and target, 100 and 400 kHz), 10BASE-T Ethernet, low-speed USB, CAN, JTAG, SWD, 1-Wire, WS2812 and Modbus.
+These protocols were in mind while the chip was designed: UART, SPI (controller in all four modes, target in mode 0), I2C (controller and target, 100 and 400 kHz), 10BASE-T Ethernet, low-speed USB, CAN, JTAG, SWD, 1-Wire, WS2812 and Modbus.
 
-To test the rest fairly, I committed a list of 20 more protocols, froze the hardware, and let the hash of the frozen RTL pick eight: DHT22, HD44780, LIN, MIDI, NEC infrared, PS/2, RC5 and Wiegand. **All eight work without a hardware change.** `python heldout/draw.py` repeats the draw.
+To try protocols I had not designed for, I wrote a list of 20 and let the hash of the frozen hardware source pick eight: DHT22 reader, HD44780 display, LIN commander, MIDI output, NEC and RC5 infrared transmitters, PS/2 device and Wiegand reader. **All eight run without a hardware change.**
+
+This is a self-test, not independent evidence: the list, its order, the programs and the tests are mine, and I committed the list after the freeze, together with the result. The hardware was corrected later for other reasons. [heldout/CHANGES.md](../heldout/CHANGES.md) lists every change, and all eight programs still pass unchanged.
 
 ## Limits
 
-- **Nothing here has run on silicon or on an FPGA board yet.** Every number comes from simulation, proof or layout analysis.
-- Ethernet and CAN need external line circuits. The chip has digital pins only.
-- Live rewriting works for checksums that are linear over XOR. The ones' complement sums in IP and UDP headers are not, so the Ethernet demo edits UDP payloads whose UDP checksum is off (allowed in IPv4).
-- Live rewriting does not cover bit-stuffed protocols (USB, CAN), where an edit can change the length of the frame. I measured that: 29% of one-byte USB edits and 64% of CAN edits would. The chip *speaks* both from firmware.
+- **Nothing here has run on silicon or on an FPGA board yet.** Every number comes from simulation, proof or layout analysis. The [FPGA build](../fpga/README.md) is ready to load.
+- The chip has digital pins only. Ethernet needs a line driver and a comparator, CAN and LIN a transceiver.
+- The Ethernet rewriter sends link pulses while the line is quiet, so the port behind it keeps its link. It does not pass on the pulses it receives.
+- Live rewriting works for checksums that are linear over XOR and whose bits are sent in the order of the division, as in Ethernet and Modbus. The ones' complement sums in IP and UDP headers are not linear, so the Ethernet demo edits UDP payloads whose UDP checksum is off (allowed in IPv4).
+- Live rewriting does not cover bit-stuffed protocols (USB, CAN), where an edit can change the length of the frame. About 30% of one-byte USB edits and 65% of CAN edits would (`test/stuffing.py`). The chip *speaks* both from firmware.
 - Low-speed USB replies are decoded after they end, too late to acknowledge them in time. Packets work; a complete USB host does not.
-- CAN runs at 500 kbit/s and transmits only.
+- CAN runs at 500 kbit/s and transmits only. LIN uses the enhanced checksum, so not the diagnostic identifiers 0x3C and 0x3D.
 
 ## Related work
 
-[SPLICE](https://github.com/Prajesh-47/ASIC_Competition), another entry, had already used CRC linearity to rewrite live Modbus traffic in firmware, one character late, and it leaves damaged frames damaged too. The trick itself is not my invention. What is new here, as far as I know, is doing it in the bit path at Ethernet speed, the tail mode for frames of unknown length, and the proof over every program.
+Correcting a checksum from the changed bits alone is an old idea. IBM filed a [patent](https://patents.google.com/patent/US5121396A/en) on it in 1988, and Annex G of IEEE 802.1D-1998 shows why it keeps earlier damage detectable. [Myrinet](http://electro.fisica.unlp.edu.ar/arq/downloads/Papers/Clusters/IEEE_Micro_1995_-_Myrinet.pdf) switches worked this way in the 1990s: a packet that arrived with a wrong CRC left with a wrong CRC. EtherCAT devices edit frames as they pass, and Microchip's [VSC8584](https://ww1.microchip.com/downloads/en/DeviceDoc/VMDS-10455.pdf) keeps a bad Ethernet frame bad after rewriting it. Holding the last bytes of a frame until its end is how Ethernet receivers have always found the checksum.
 
-[Escapement](https://github.com/parthDOOM/escapement) sets the bar for proving timing in this competition. The SRAM power scheme is Tiny Tapeout's, adapted from [Ken Pettit's](https://github.com/kdp1965/ihp-um-janestreet-prism). [tickertape](https://github.com/215philadphia/tickertape-sram-smoke) documents the same SRAM obstruction problem.
+In this competition, [SPLICE](https://github.com/Prajesh-47/ASIC_Competition) did it first on live traffic, in firmware on Modbus, one character late. [ProEm](https://github.com/Vertrex-star/ProEm-Open-Source-Protocol-Emulator) proved CRC linearity in Lean. [Escapement](https://github.com/parthDOOM/escapement) sets the bar for proving timing.
+
+What I have not found elsewhere is a proof on the hardware source, with no time limit and for every program, of what an edited frame can look like when it leaves.
+
+The SRAM power scheme is Tiny Tapeout's, adapted from [Ken Pettit's](https://github.com/kdp1965/ihp-um-janestreet-prism). [tickertape](https://github.com/215philadphia/tickertape-sram-smoke) documents the same SRAM obstruction problem.
 
 ## Read next
 

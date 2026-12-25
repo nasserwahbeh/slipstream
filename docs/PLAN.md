@@ -8,7 +8,7 @@ Goal: a submission-ready entry by 18 January 2027 whose claims can all be reprod
 
 | # | Task | Done when |
 |---|---|---|
-| T1 | Toolchain pinned to the shuttle | LibreLane 3.1.0rc1, PDK `e73adb40`, `ttihp27a` precheck all run locally |
+| T1 | Toolchain pinned to the shuttle | LibreLane, the PDK and the precheck, in the versions of shuttle `ttihp27a`, all run locally |
 | T2 | Specification | Every instruction, register and timing rule is in `SPEC.md`; RTL and model are both written from it |
 | T3 | Assembler and cycle-accurate model | Encode/decode round-trips; bad programs are rejected with a line number |
 | T4 | RTL | Verilator lint clean; no latches; every flop that matters is reset |
