@@ -1,10 +1,10 @@
 # Verification
 
-Each claim has a check that has been run, and for the important ones a deliberate fault that the check must catch. `scripts/check_all.sh` runs sections 1 to 4, and the `checks` workflow does the same on GitHub. Fault injection (section 5) and the tests on the final gates (section 6) are separate commands.
+Each claim has a check that has been run, and for the important ones a deliberate fault that the check must catch. `scripts/check_all.sh` runs sections 1 to 4. On GitHub the `checks` workflow does the same and repeats the proof of section 6, and the `gds` workflow runs seven of the tests on the final gates. Fault injection (section 5) is a separate command.
 
 ## 1. Proofs on the real RTL
 
-`python formal/run.py` (SymbiYosys, induction, unbounded in time). Program, memory contents, pins, edits and configuration are all free. Five tasks, each proved by two solvers, Bitwuzla and Boolector, in half a minute altogether.
+`python formal/run.py` (SymbiYosys, induction, unbounded in time). Program, memory contents, pins, edits and configuration are all free. Four proofs and a cover check, each run with two solvers, Bitwuzla and Boolector, in half a minute altogether.
 
 | Claim | Property |
 |---|---|
@@ -26,9 +26,9 @@ Each claim has a check that has been run, and for the important ones a deliberat
 | An alarm reaches the host port, and stays until the host writes a 1 to it | `passed_on`, `kept` |
 | A program write from the host lands where it was sent, or is refused; a lost queue word is reported | `where`, `told` |
 
-**The proofs can fail.** 37 planted bugs each stop the matching proof from going through; 14 of them concern the promise or the alarm. Cover checks confirm that the interesting cases really happen, for example a frame that leaves valid although a program changed bits nobody named, which only the alarm shows.
+**The proofs can fail.** 37 planted bugs each stop the matching proof from going through; 16 of them concern the checksum, the promise or the alarm. Cover checks confirm that the interesting cases really happen, for example a frame that leaves valid although a program changed bits nobody named, which only the alarm shows.
 
-Limits: the proofs use a synchronous view of reset, and treat the falling-edge input samples as arbitrary values. `own` covers registers, flags, the loop counter and pc, not the shared data memory or queues, which threads share on purpose. The host port proof assumes SPI edges at least three clocks apart. No proof covers the recovery of bits from the wire, the second pin of a pair, or the threads' arithmetic, timers and events; sections 2 to 4 test them.
+Limits: the proofs use a synchronous view of reset, and treat the falling-edge input samples as arbitrary values. `own` covers registers, flags, the loop counter and pc, not the shared data memory or queues, which threads share on purpose. The host port proof assumes SPI edges at least three clocks apart, and a core that answers its requests as the RTL does. No proof covers the recovery of bits from the wire, the second pin of a pair, or the threads' arithmetic, timers and events; sections 2 to 4 test them.
 
 ## 2. Model against RTL
 
@@ -49,16 +49,18 @@ One run: 9,029 Manchester and 8,992 async frames passed through, 9,076 sent, 4,5
 | Test | Judged by |
 |---|---|
 | Ethernet rewrite, tail mode, send, receive | Own Manchester decoder, zlib, scapy. Also +-200 ppm, and up to 12 ns of edge jitter (the standard asks a receiver for 13.5 ns) |
-| Link pulses between frames | 100 ns wide; 40 of 40 frames that begin just before, during or after one arrive edited and valid |
-| Programs that break the promise: correction in the wrong place, never paid, frame given up, replaced or run dry | The same, and the alarm at the pin and in the host port |
+| Link pulses between frames | 100 ns wide; 40 of 40 frames that begin just before, during or after one arrive valid |
+| Ordinary network traffic through the rewriter: ARP, IPv6, ICMP, TCP, VLAN, fragments and others, some with the port number at the same place | Every bit passes unchanged, and no alarm |
+| Limit check on orders (`eth_limit.s`) | Orders above the limit, unreadable prices and fragments arrive with one byte inverted and a bad checksum, also if noise had flipped any one bit of that byte. Had it flipped all eight, only the alarm would tell. All else passes unchanged |
+| Programs that break the promise: correction in the wrong place, never paid, frame given up, replaced or run dry | Own Manchester decoder and zlib, and the alarm at the pin and in the host port |
 | Modbus rewrite | Own UART decoder, parity, CRC check value `0x4B37` |
 | UART | Majority-vote decoder, sender 2% slow |
 | SPI controller in modes 0 to 3, target in mode 0 | Slave model with setup-time check; target up to 3.75 MHz |
-| I2C controller and target | Setup, hold, data-valid, clock and bus-free times at 100 and 400 kHz, clock stretching, repeated START, NACK |
+| I2C | Controller, at 100 and 400 kHz: setup, hold, data-valid, clock and bus-free times, clock stretching, repeated START, NACK. Target, at 400 kHz: data, acknowledge, repeated START, SDA delay |
 | USB low speed | Independent NRZI and stuffing, device up to 1.5% fast or slow, CRC16 |
 | CAN | Node that checks stuffing and CRC-15, acknowledges, stays silent, or wins arbitration |
 | JTAG, SWD, 1-Wire, WS2812 | State machine models of each device |
-| Host port and board driver | Memories, refusals, broken and long transfers, races, replacing one thread while another keeps exact time, one program after another |
+| Host port, board driver and the script for the first power-up (`sw/board/bringup.py`) | Memories, refusals, broken and long transfers, races, replacing one thread while another keeps exact time, one program after another |
 | Eight held-out protocols | Decoders written from each protocol's description |
 | Twelve protocols of the [second draw](../trial/README.md), `test/run.sh trial` | sigrok's decoders, unmodified. Times measured against each standard or data sheet |
 
@@ -68,7 +70,7 @@ NEC and RC5 are simulated with time compressed eight times. In the second draw, 
 
 ## 5. Would the checks notice a fault?
 
-`python test/mutate.py 100 41` plants 100 random small faults in the RTL, one at a time, and runs the checks above on each. 41 is the seed; [test/faults](../test/faults/) lists every fault and what caught it. I read each survivor by hand.
+`python test/mutate.py 100 41` plants 100 random small faults in the RTL, one at a time, and runs the checks above on each. 41 is the seed; [test/faults](../test/faults/) lists every fault and what caught it. Each survivor was then examined.
 
 | Seed | Caught at first | The survivors |
 |---|---|---|
@@ -76,13 +78,17 @@ NEC and RC5 are simulated with time compressed eight times. In the second draw, 
 | 42, after closing those | 95 of 100 | Two gaps, closed since. One starts the clock recovery 4 ns late, which it tolerates. Two change a value in an idle lane that is written again before it is used |
 | 43, after closing those | 93 of 100 | Five gaps, closed since. One is caught by a test that this script did not run, and now does. One changes a filler bit that never reaches the wire |
 
-So 281 of 300 at first. The rate does not rise from round to round, because every round finds places that no earlier one touched. Expect about one small fault in twenty to pass the tests of a design like this one.
+So 281 of 300 at first. The rate does not rise from round to round, because every round finds places that no earlier one touched. Expect about one small fault in twenty to pass the tests of a design like this one. Two earlier rounds, on the RTL of 18 December, caught 91 and 89 (journal, 16 and 21).
 
 ## 6. After layout
 
-`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. All 58 that need nothing but the pins pass on the final layout. The other three look at registers inside the RTL.
+**The final gates are the same circuit as the RTL.** `scripts/same_circuit.sh gds/netlist.v.gz` cuts both open at their registers and memories and lets ABC prove that all 11,538 signals in front of them and at the pins are the same functions: next values, resets, clocks and memory inputs. Synthesis renamed, inverted, recoded or dropped a few of the 3,754 registers; the script pairs them, and a wrong pair can only make the proof fail. The two memories are closed boxes. As a control, `scripts/same_circuit.sh gds/netlist.v.gz 100` changes one random gate, 100 times over: all 100 are reported.
 
-These check logic, not delays. Delays are covered by static timing at all three corners. See [PHYSICAL.md](PHYSICAL.md) for LVS, DRC and precheck.
+So the proofs of section 1 also hold for the gates, and LVS ties those to the drawn layout.
+
+**Tests on the gates.** `scripts/gl_test.sh` runs the tests at the pins on the final netlist, with the PDK's cell models (in `~/asic/pdk`). After `gunzip -k gds/netlist.v.gz`, `scripts/gl_test.sh gds/netlist.v test_eth:rewrite` runs one of them. All 61 that need nothing but the pins pass. The other three look at registers inside the RTL.
+
+All this checks logic, not delays. Delays are covered by static timing at all three corners. See [PHYSICAL.md](PHYSICAL.md) for LVS, DRC and precheck.
 
 ## What is not verified
 

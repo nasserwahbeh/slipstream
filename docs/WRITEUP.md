@@ -2,7 +2,7 @@
 
 **Change a message while it is still passing through the chip, and correct its checksum on the way.**
 
-Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it rewrites chosen bytes of a frame while the frame passes, two bit times behind the input, and corrects the checksum at its end.
+Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it rewrites chosen bytes of a frame while the frame passes, two bit times behind the input, and corrects the checksum at its end. An AI agent did most of the work, including RTL, proofs and tests ([AI.md](AI.md)).
 
 ![A frame rewritten in flight](img/rewrite.svg)
 
@@ -15,7 +15,7 @@ A checksum (CRC) covers the whole frame, so whoever changes a byte must also fix
 
 There is a third way. A CRC is linear: if some bits are flipped, the change in the checksum depends only on **which bits were flipped**, not on the rest of the frame. So the chip keeps one small register, the *correction*, that follows only the flips. When the checksum field passes, the correction is applied to it. Apart from the few bits in flight nothing else is stored, and damage that was already there stays visible.
 
-That trick is old (see [Related work](#related-work)). The question I found interesting is another one: when anybody can load any program into such a chip, what can still be promised about the frames that leave it?
+That trick is old (see [Related work](#related-work)). The more interesting question is another one: when anybody can load any program into such a chip, what can still be promised about the frames that leave it?
 
 ## The promise
 
@@ -27,11 +27,11 @@ A frame that passes through a *lane*, the hardware path from one pin to another,
 
 **If a program breaks any of the three, the chip raises an alarm.** The alarm drives a pin and stays until the host clears it. No instruction can suppress or clear it.
 
-This is proved on the real RTL, by induction, for every program, configuration, input signal and frame length, with two solvers, Bitwuzla and Boolector.
+This is proved on the real RTL, by induction, for every program, configuration, input signal and frame length, with two solvers, Bitwuzla and Boolector. Only the last register before the pin is tested instead.
 
 ### Why the alarm is there
 
-My first version claimed: "A firmware bug can lose a frame, but it cannot forge one." It had a proof, and the proof was right, but it said less than the sentence. Trying to break my own claim showed two ways to do it:
+The first version claimed: "A firmware bug can lose a frame, but it cannot forge one." It had a proof, and the proof was right, but it said less than the sentence. An attack on the claim showed two ways to break it:
 
 - **Correct the checksum in the wrong place.** Change one instruction so that the correction is applied 14 bytes too early. The frame leaves with a *valid* checksum and four wrong bytes that nobody asked for.
 - **Never correct it.** If a frame that already carries the new bytes is damaged in one of them, it arrives invalid and leaves valid. The same happens whenever the damage has the same checksum as the edit.
@@ -51,14 +51,24 @@ If S is zero when the frame ends, then A = B, so the output is valid exactly whe
 - It is about frames that pass through a lane. A program can also receive a frame and send its own copy with a fresh checksum. No alarm comes then.
 - Valid means valid for the checksum the program set up. A program with the wrong polynomial keeps a promise about the wrong checksum.
 - The chip cannot know whether the program named the right bits.
+- It is about bits, not about the signal. A program that sets the output to the wrong polarity, pin or bit rate sends a good frame that nobody can read, and no alarm comes.
 - *Whole* means everything after the lane has found the bit clock. The first four bits of an Ethernet preamble are used up for that.
 - The alarm does not hold a bad frame back. It has already left.
 
 The [specification](SPEC.md#the-promise) has the complete list.
 
+## What it is good for
+
+Changing traffic between two devices that you cannot change. Two programs in this repository do that on Ethernet:
+
+- **Replace a value.** [eth_rewrite.s](../firmware/eth_rewrite.s) writes four new bytes into the messages to one UDP port. All other traffic passes untouched.
+- **Stop an order that has already begun to leave.** [eth_limit.s](../firmware/eth_limit.s) reads the price of an order while it passes. If the price is above a limit, the lane inverts one byte behind it and leaves the checksum as it is. The receiver finds the frame damaged and drops it. Orders below the limit are not held up for the check: they lose the same two bit times as all other traffic.
+
+The second one breaks the promise on purpose, so every stopped order raises the alarm. The host can count them.
+
 ## What it costs
 
-Measured in simulation at the pads, 60 MHz clock:
+The first two rows are calculated. Slipstream's are measured in simulation at 60 MHz, without pad delays:
 
 | Method | Delay added to a 64-byte frame | Earlier damage |
 |---|---|---|
@@ -90,11 +100,11 @@ The same lane covers four jobs, because each is a stream between two ends:
 
 These protocols were in mind while the chip was designed: UART, SPI (controller in all four modes, target in mode 0), I2C (controller and target, 100 and 400 kHz), 10BASE-T Ethernet, low-speed USB, CAN, JTAG, SWD, 1-Wire, WS2812 and Modbus.
 
-To try protocols I had not designed for, I wrote a list of 20 and let the hash of the frozen hardware source pick eight: DHT22 reader, HD44780 display, LIN commander, MIDI output, NEC and RC5 infrared transmitters, PS/2 device and Wiegand reader. **All eight run without a hardware change.**
+For protocols it was not designed for, the hash of the frozen hardware source picked eight from a list of 20: DHT22 reader, HD44780 display, LIN commander, MIDI output, NEC and RC5 infrared transmitters, PS/2 device and Wiegand reader. **All eight run without a hardware change.**
 
-That was a self-test, not independent evidence: the list, its order, the programs and the tests were mine, and I committed the list after the freeze, together with the result. The hardware was corrected later for other reasons. [heldout/CHANGES.md](../heldout/CHANGES.md) lists every change, and all eight programs still pass unchanged.
+That was a self-test, not independent evidence: the list, its order, the programs and the tests have the same author as the chip, and the list was committed after the freeze, together with the result. The hardware was corrected later for other reasons. [heldout/CHANGES.md](../heldout/CHANGES.md) lists every change, and all eight programs still pass unchanged.
 
-So I drew again, from a list I had no hand in. The [sigrok](https://sigrok.org/) project writes decoders for logic analysers. Four fixed rules took out those that read another decoder, helpers, buses with more than eight wires, and what the chip had already done. 44 were left. The rules, the list and the hardware were on GitHub before the public random number that picked twelve of them existed: AC'97, FlexRay, Sony infrared, Miller code (NFC), PWM, PT2262 key fobs, J1850, SD card, stepper motor, T55xx tags, the TLC5620 DAC and XY2-100 laser scanners. sigrok's own decoders then read the pins.
+So a second draw used a list from elsewhere. The [sigrok](https://sigrok.org/) project writes decoders for logic analysers. Four fixed rules took out those that read another decoder, helpers, buses with more than eight wires, and what the chip had already done. 44 were left. The rules, the list and the hardware were on GitHub before the public random number that picked twelve of them existed: AC'97, FlexRay, Sony infrared, Miller code (NFC), PWM, PT2262 key fobs, J1850, SD card, stepper motor, T55xx tags, the TLC5620 DAC and XY2-100 laser scanners. sigrok's own decoders then read the pins.
 
 **All twelve pass without a hardware change,** in 18 to 174 words of program. Ten run at normal speed throughout, among them AC'97 at 12.288 MHz, which leaves 4.9 clocks per bit, and FlexRay at 10 Mbit/s. Messages longer than 50 ms, in the two others, were simulated 10 and 16 times faster. [trial/README.md](../trial/README.md) has the results and what they do not show.
 
@@ -117,7 +127,7 @@ Correcting a checksum from the changed bits alone is an old idea. IBM filed a [p
 
 In this competition, [SPLICE](https://github.com/Prajesh-47/ASIC_Competition) did it first on live traffic, in firmware on Modbus, one character late. [ProEm](https://github.com/Vertrex-star/ProEm-Open-Source-Protocol-Emulator) proved CRC linearity in Lean. [Escapement](https://github.com/parthDOOM/escapement) sets the bar for proving timing.
 
-What I have not found elsewhere is a proof on the hardware source, with no time limit and for every program, of what an edited frame can look like when it leaves.
+A search for earlier work did not turn up a proof on the hardware source, with no time limit and for every program, of what an edited frame can look like when it leaves.
 
 The SRAM power scheme is Tiny Tapeout's, adapted from [Ken Pettit's](https://github.com/kdp1965/ihp-um-janestreet-prism). [tickertape](https://github.com/215philadphia/tickertape-sram-smoke) documents the same SRAM obstruction problem.
 

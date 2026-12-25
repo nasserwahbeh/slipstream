@@ -1,11 +1,11 @@
 # The held-out draw, and every hardware change since
 
-**What was done.** `pool.txt` lists 20 protocols that the chip was not designed for. The SHA-256 of the hardware description then picked eight of them (`draw.py`, result in `DRAW.txt`). I wrote a program for each. All eight worked without a change to the hardware.
+**What was done.** `pool.txt` lists 20 protocols that the chip was not designed for. The SHA-256 of the hardware description then picked eight of them (`draw.py`, result in `DRAW.txt`). Seven got a program of their own; MIDI output is `firmware/uart.s` at 31,250 baud. All eight worked without a change to the hardware.
 
 **How much this proves.** It shows that the chip is general enough for eight protocols that nobody picked by hand. It is weaker evidence than a trial run by someone else:
 
-- I chose the pool myself, so it holds protocols I expected to be possible.
-- The hardware was already frozen when I committed the list. The commit with the list (`ed9d102`) and the commit with the draw (`d229949`) carry the same time. Git shows the order, not that time passed between them.
+- The author of the chip chose the pool, so it holds protocols that were expected to be possible.
+- The hardware was already frozen when the list was committed. The commit with the list (`ed9d102`) and the commit with the draw (`d229949`) carry the same time. Git shows the order, not that time passed between them.
 - The hash picks line numbers (2, 3, 4, 6, 9, 10, 11 and 14), so the same names in another order would have given other protocols.
 - The same author wrote the chip, the programs and the tests.
 

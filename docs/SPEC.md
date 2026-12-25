@@ -175,13 +175,14 @@ A frame that a lane passes on
 
 If any of the three fails, the lane raises its **alarm**. The host port keeps it, and holds `uo[1]` high, until the host clears it (section 7); no instruction can. There are three causes: the frame ended with a correction pending, it went on after the correction was paid out, or something that came in was dropped (an abort, a full FIFO, or retime mode running dry).
 
-Both sentences are proved for every program, configuration, input signal and frame length.
+Both sentences are proved for every program, configuration, input signal and frame length, except the last register in front of `uo[1]`, which is tested.
 
 **What the promise does not say**
 
 - *Valid* means valid for the checksum the program set up. With a wrong POLY, WIDTH or start of frame it says nothing about the real one.
 - *Came in* means the bits as the lane recovered them from the wire.
 - The lane cannot know whether the program named the right bits.
+- It is about the bits a lane sends, not about the signal. With the wrong polarity (MODE bit 8), pin or PER at the output a good frame leaves unreadable, and no alarm comes.
 - Positions count modulo 16384. In frames above 2048 bytes an edit names its position in each stretch of that length.
 - The alarm tells what happened; it does not hold the frame back. The receiver may already have accepted it.
 - A correction may also be paid into any WIDTH don't-care bits after the edits, such as padding. The frame is then valid with its checksum untouched, and the alarm is raised, because the lane cannot tell that nobody cares about those bits.

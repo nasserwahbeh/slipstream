@@ -39,7 +39,11 @@ The SRAM's LEF (its simplified outline) marks a 6 um gap between two supply colu
 
 `scripts/trim_lef.py` checks all 48 gaps in the PDK's real layout, shows that each is empty with 0.3 um to spare, and opens only those gaps. Power pins are unchanged. LVS and the precheck's DRC then run on the real geometry. The supply check can therefore stay switched on and would still catch a real break.
 
-LibreLane's summary also lists 12,665 power grid violations. It counts them right after the grid is drawn, before the step that connects the two SRAMs. The check on the finished layout finds every shape connected.
+Three of LibreLane's checks do not stop the build ([src/config.json](../src/config.json)). Each has a substitute:
+
+- **Power grid violations:** the summary lists 12,665. It counts them right after the grid is drawn, before the step that connects the two SRAMs. The check on the finished layout finds every shape connected.
+- **Magic's DRC is off,** because it reports errors inside the SRAMs. The precheck runs KLayout's full DRC on the final layout.
+- **Overlaps found by Magic** are no error, because it knows the SRAMs only by their outline. It found none.
 
 ## What helped
 
@@ -49,8 +53,8 @@ LibreLane's summary also lists 12,665 power grid violations. It counts them righ
 | Margins for load, slew and setup (t5, 18 December) | +2.52 ns | 2, both on one net |
 | Corrected RTL, LibreLane 3.1.0 instead of its release candidate (t6) | **+3.62 ns** | 0 |
 
-The last step changed two things at once, so I cannot say which of them gave the gain.
+The last step changed two things at once, so it is not known which of them gave the gain.
 
 ## Repeat it
 
-On Windows with Docker and WSL: `scripts/harden_docker.sh t6`, `scripts/precheck_docker.sh t6`, then `scripts/signoff.sh t6`. On GitHub the standard `gds` workflow runs the same tools. The layout that goes to the shuttle is the one GitHub builds.
+On Windows with Docker and WSL: `scripts/harden_docker.sh t6` (it works in the background; wait until the container `ssh_t6` has stopped), `scripts/precheck_docker.sh t6`, then `scripts/signoff.sh t6`. On GitHub the standard `gds` workflow runs the same tools. The layout that goes to the shuttle is the one GitHub builds. For commit `9a84b8d` its layout file and netlist were byte for byte those in [gds/](../gds/).
