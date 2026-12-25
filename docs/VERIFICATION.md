@@ -60,8 +60,11 @@ One run: 9,029 Manchester and 8,992 async frames passed through, 9,076 sent, 4,5
 | JTAG, SWD, 1-Wire, WS2812 | State machine models of each device |
 | Host port and board driver | Memories, refusals, broken and long transfers, races, replacing one thread while another keeps exact time, one program after another |
 | Eight held-out protocols | Decoders written from each protocol's description |
+| Twelve protocols of the [second draw](../trial/README.md), `test/run.sh trial` | sigrok's decoders, unmodified. Times measured against each standard or data sheet |
 
-NEC and RC5 are simulated with time compressed eight times.
+NEC and RC5 are simulated with time compressed eight times. In the second draw, two infrared codes run ten times faster and the PT2262 sixteen times.
+
+`node web/test.mjs` compares the [browser version](../web/README.md) with Icarus Verilog, on all outputs at every clock edge, and its assembler with `sw/ssasm.py` on 13,000 random and altered programs.
 
 ## 5. Would the checks notice a fault?
 

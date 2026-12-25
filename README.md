@@ -4,7 +4,8 @@
 
 - **Live rewriting at 10 Mbit/s Ethernet speed.** A *lane*, the hardware path from one pin to another, changes bytes of a frame while it passes and adds 0.2 us. Collecting and resending even the shortest frame takes 57.6 us.
 - **Proved for every program you can load:** a frame leaves a lane exactly as valid as the lane received it, by the CRC you set. If not, the chip raises an alarm that no program can clear.
-- **11 protocols in firmware:** UART, SPI, I2C, 10BASE-T Ethernet, low-speed USB, CAN (sending), JTAG, SWD, 1-Wire, WS2812 and Modbus. **Eight more,** picked by hash from a list of 20 that I wrote, needed no hardware change.
+- **11 protocols in firmware:** UART, SPI, I2C, 10BASE-T Ethernet, low-speed USB, CAN (sending), JTAG, SWD, 1-Wire, WS2812 and Modbus.
+- **20 more run without a hardware change.** They were picked by lot after the hardware was fixed: eight from a list that I wrote, and twelve by a public random number from the list of the [sigrok](https://sigrok.org/) project, whose own decoders then read the pins. Among those twelve are AC'97 at 12.288 MHz and FlexRay at 10 Mbit/s ([results](trial/README.md)).
 
 Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles, 60 MHz.
 
@@ -16,7 +17,9 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 ## See it work
 
-You need Python 3.11, Icarus Verilog, and `pip install -r test/requirements.txt`. From `test/`:
+**In a browser:** open [web/index.html](web/index.html) from a copy of this repository. It is the chip's Verilog, compiled to WebAssembly. Change the price in an Ethernet frame while it passes, damage the frame, load a faulty program, or write your own.
+
+**In the simulator:** you need Python 3.11, Icarus Verilog, and `pip install -r test/requirements.txt`. From `test/`:
 
 ```sh
 make COCOTB_TEST_MODULES=test_eth COCOTB_TEST_FILTER=rewrite
@@ -58,7 +61,7 @@ bit:    pin.t tx=out(r0), sh, loop bit
         jmp send
 ```
 
-Assemble with `python sw/ssasm.py prog.s -l -o prog.hex`. Examples are in [firmware/](firmware/) and [heldout/](heldout/).
+Assemble with `python sw/ssasm.py prog.s -l -o prog.hex`. Examples are in [firmware/](firmware/), [heldout/](heldout/) and [trial/](trial/).
 
 The final layout, gate netlist and precheck results are in [gds/](gds/).
 
@@ -74,7 +77,7 @@ The final layout, gate netlist and precheck results are in [gds/](gds/).
 | [Journal](docs/JOURNAL.md) | What went wrong and what changed |
 | [AI use](docs/AI.md) | What AI did, and the steps taken against its mistakes |
 
-`scripts/check_all.sh` runs the proofs, the random tests and the tests at the pins in about four minutes (Linux, with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
+`scripts/check_all.sh` runs the proofs, the random tests and the tests at the pins in about seven minutes on 16 cores (Linux, with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
 
 ## Licence
 

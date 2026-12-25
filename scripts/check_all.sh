@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# Every check except the layout, in about four minutes on 16 cores. Exit code 0 means that all of them passed.
+# Every check except the layout, in about seven minutes on 16 cores. Exit code 0 means that all of them passed.
 cd "$(dirname "$0")/.." || exit 1
 . scripts/env.sh
 rc=0

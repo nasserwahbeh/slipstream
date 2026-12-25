@@ -92,7 +92,13 @@ These protocols were in mind while the chip was designed: UART, SPI (controller 
 
 To try protocols I had not designed for, I wrote a list of 20 and let the hash of the frozen hardware source pick eight: DHT22 reader, HD44780 display, LIN commander, MIDI output, NEC and RC5 infrared transmitters, PS/2 device and Wiegand reader. **All eight run without a hardware change.**
 
-This is a self-test, not independent evidence: the list, its order, the programs and the tests are mine, and I committed the list after the freeze, together with the result. The hardware was corrected later for other reasons. [heldout/CHANGES.md](../heldout/CHANGES.md) lists every change, and all eight programs still pass unchanged.
+That was a self-test, not independent evidence: the list, its order, the programs and the tests were mine, and I committed the list after the freeze, together with the result. The hardware was corrected later for other reasons. [heldout/CHANGES.md](../heldout/CHANGES.md) lists every change, and all eight programs still pass unchanged.
+
+So I drew again, from a list I had no hand in. The [sigrok](https://sigrok.org/) project writes decoders for logic analysers. Four fixed rules took out those that read another decoder, helpers, buses with more than eight wires, and what the chip had already done. 44 were left. The rules, the list and the hardware were on GitHub before the public random number that picked twelve of them existed: AC'97, FlexRay, Sony infrared, Miller code (NFC), PWM, PT2262 key fobs, J1850, SD card, stepper motor, T55xx tags, the TLC5620 DAC and XY2-100 laser scanners. sigrok's own decoders then read the pins.
+
+**All twelve pass without a hardware change,** in 18 to 174 words of program. Ten run at normal speed throughout, among them AC'97 at 12.288 MHz, which leaves 4.9 clocks per bit, and FlexRay at 10 Mbit/s. Messages longer than 50 ms, in the two others, were simulated 10 and 16 times faster. [trial/README.md](../trial/README.md) has the results and what they do not show.
+
+You can try this yourself: [web/index.html](../web/index.html) runs the chip's Verilog in a browser, with an editor for programs.
 
 ## Limits
 
@@ -102,6 +108,7 @@ This is a self-test, not independent evidence: the list, its order, the programs
 - Live rewriting works for checksums that are linear over XOR and whose bits are sent in the order of the division, as in Ethernet and Modbus. The ones' complement sums in IP and UDP headers are not linear, so the Ethernet demo edits UDP payloads whose UDP checksum is off (allowed in IPv4).
 - Live rewriting does not cover bit-stuffed protocols (USB, CAN), where an edit can change the length of the frame. About 30% of one-byte USB edits and 65% of CAN edits would (`test/stuffing.py`). The chip *speaks* both from firmware.
 - Low-speed USB replies are decoded after they end, too late to acknowledge them in time. Packets work; a complete USB host does not.
+- Eight bidirectional pins, five inputs and six outputs: wide parallel buses do not fit.
 - CAN runs at 500 kbit/s and transmits only. LIN uses the enhanced checksum, so not the diagnostic identifiers 0x3C and 0x3D.
 
 ## Related work

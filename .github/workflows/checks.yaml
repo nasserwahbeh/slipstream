@@ -31,7 +31,7 @@ jobs:
             run: test/run.sh all
           - name: second draw, read by sigrok
             tools: iverilog sigrok-cli
-            run: test/run.sh trial
+            run: LIMIT=3000 test/run.sh trial
           - name: browser version against Icarus Verilog
             tools: iverilog
             run: node web/test.mjs

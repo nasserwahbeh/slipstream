@@ -20,4 +20,27 @@ The [first draw](../heldout/CHANGES.md) used a list that I wrote myself. This on
 
 ## Result
 
-Not drawn yet.
+**All twelve pass,** with no change to the hardware. `test/run.sh trial` repeats them in about four minutes; it needs sigrok, see [judge.py](judge.py). Each program is `NAME.s` in this folder, and its test is `test_NAME.py`.
+
+| Protocol | The chip is | Speed | What sigrok read | Program |
+|---|---|---|---|---|
+| ac97 | the controller of a sound codec | 12.288 MHz. The codec makes the clock: 4.9 clocks of this chip per bit | Register writes, reads and stereo samples in 14 frames, to each of three codecs with clocks up to 0.03 % slow or fast | 174 words, 4 threads |
+| flexray | a sending node in a car network, channels A and B | 10 Mbit/s, the most in the standard | Five frames with 0 to 254 bytes. Both CRCs are made on the chip | 96 words, 2 threads, 1 lane |
+| ir_sirc | a Sony remote control with its 40 kHz carrier | normal for a 12-bit code. Ten times faster for a held 15-bit key and a 20-bit code, together 127 ms | Three keys, one of them held | 60 words, 1 thread |
+| miller | an NFC reader | 106 kbit/s | A request, the example frame of the standard and a card selection. Parity and CRC are made on the chip | 55 words, 1 thread |
+| pwm | a fan controller | 25 kHz | Nine duty cycles, changed while running. No period is cut or stretched | 23 words, 1 thread |
+| rc_encode | a PT2262, the encoder in radio key fobs | 0.4 ms pulses, 16 times faster, because a message takes 205 ms | Two messages with low, high and open pins | 36 words, 1 thread |
+| sae_j1850_vpw | a node on the data bus of older American cars | 10.4 kbit/s | Two messages with the chip's CRC-8. Each first loses against another node and gets through at the second attempt | 56 words, 1 thread |
+| sdcard_sd | the host of an SD card, command line only | 400 kHz to identify the card, then 2.5 MHz | Two cards, 42 commands and answers. The chip makes and checks the CRC7 | 70 words, 1 thread |
+| stepper_motor | a motor controller | up to 12,500 steps/s | 150 steps. The host sends only their number; the chip works out the time of each, for an even rise and fall of the speed | 69 words, 1 thread |
+| t55xx | a writer for RFID tags | 125 kHz | A configuration, and a locked block behind a password | 57 words, 1 thread |
+| tlc5620 | the controller of a DAC | 1 MHz, the most in the data sheet | Nine commands, three of which move all four outputs at once | 18 words, 1 thread |
+| xy2-100 | the controller of a laser scan head | 2 MHz | 384 positions on each axis, 100,000 a second without a gap | 49 words, 2 threads |
+
+## What this does not show
+
+- **sigrok is generous about time.** It read a message whose bits were 1 % too long as if nothing were wrong. So each test also measures the pins against the standard or data sheet that it names. It also prints some checksums without checking them (SD, J1850, NFC); there the test or its model of the other side does.
+- **SIRC:** sigrok wants the signal without its carrier. It reads the output of a modelled infrared receiver, not the chip's own pin.
+- **Not whole standards.** AC'97 plays sound and does not record it. FlexRay only sends, and does not follow the clock of other nodes. SD leaves out the data lines. J1850 leaves out answers inside a message.
+- **Rule 3 of the pool leaves out wide parallel buses,** which this chip has too few pins for.
+- **Who wrote it:** an AI agent wrote these programs, the tests and the models of the other side after the draw, like most of this repository ([AI.md](../docs/AI.md)). Independent are the list, the pick and the decoders.
