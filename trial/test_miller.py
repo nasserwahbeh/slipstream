@@ -37,6 +37,7 @@ def check_pauses(record):
     first = last = falls[0]
     for fall in falls:
         if fall - last > 3 * BIT:
+            assert fall - last >= 7000 / 13.56 * 60                                 # the silence between two frames
             first = fall
         halves = (fall - first) / (BIT / 2)
         assert abs(halves - round(halves)) < 0.01                                   # 50 ns

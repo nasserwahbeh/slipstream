@@ -3,7 +3,7 @@
 short gaps. sigrok reads that field.
 
 Timing from Microchip's ATA5577C data sheet DS70005357B, section 4.12.1 and tables 4-5 and 7-1, for the fixed bit length protocol: 24 field
-clocks between two gaps are a 0 and 56 are a 1. There a write gap lasts 8 to 20 field clocks. sigrok wants more than 20 from edge to edge,
+clocks between two gaps are a 0 and 56 are a 1. There a write gap lasts 8 to 20 field clocks. sigrok's default asks for more than 20 from edge to edge,
 so the program leaves out exactly 20, which are 20.5 between the edges. The model of the tag measures every half wave, gap and bit."""
 import cocotb
 

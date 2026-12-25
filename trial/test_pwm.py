@@ -19,6 +19,8 @@ async def pwm(dut):
     b, r = Bench(dut), random.Random(1)
     await b.up()
     await b.load('\n' + pathlib.Path(H, '..', 'trial', 'pwm.s').read_text(encoding='utf8'))
+    driven = set()
+    b.dev.append(lambda b: driven.add((I(dut.uio_oe.value) & 1, I(dut.uio_out.value) & 1)))
     await b.push(0, HIGH[0])
     await b.clk(2 * P)
     b.rec = []
@@ -37,3 +39,4 @@ async def pwm(dut):
         b.rec = []
         await b.clk(4 * P)
         assert {x & 1 for x in b.rec} == {level}
+    assert (1, 0) in driven and (1, 1) not in driven                        # open drain: the pin pulls low or lets go
