@@ -184,6 +184,7 @@ Both sentences are proved for every program, configuration, input signal and fra
 - *Valid* means valid for the checksum the program set up. With a wrong POLY, WIDTH or start of frame it says nothing about the real one.
 - *Came in* means the bits as the lane recovered them from the wire.
 - The lane cannot know whether the program named the right bits.
+- An edit that comes too late, or finds the queue full, is dropped whole, but the other edits of the frame still happen. A field that takes several edits can then leave half changed, with a valid checksum and without an alarm. Only status bits 1 and 2 tell. `eth_rewrite.s` therefore decides 8 bytes ahead and sends the status of each frame to the host, unless the host's queue is full.
 - It is about the bits a lane sends, not about the signal. With the wrong polarity (MODE bit 8), pin or PER at the output a good frame leaves unreadable, and no alarm comes.
 - Positions count modulo 16384. In frames above 2048 bytes an edit names its position in each stretch of that length.
 - The alarm tells what happened; it does not hold the frame back. The receiver may already have accepted it.

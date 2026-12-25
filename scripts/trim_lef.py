@@ -5,7 +5,8 @@ the VDDARRAY! column above it. Nothing else changes: pins, size and every other 
 
 Why: the LEF calls that 6 um gap blocked, so OpenROAD's grid check reports each supply stripe crossing it as a short
 (PSM-0043, then a fatal PSM-0069) although both ends are the same supply. Before opening a gap this script proves from the
-PDK's GDS that it holds no Metal4, with 0.3 um to spare on both sides. The final GDS still goes through LVS and KLayout DRC.
+PDK's GDS that it holds no Metal4, with 0.3 um to spare on both sides. That is what makes it safe: LVS knows the SRAMs only by
+these files, and the DRC, which sees the real geometry, does not look at connections.
 The same tool issue is described by the tickertape entry (github.com/215philadphia/tickertape-sram-smoke).
 
 Usage: trim_lef.py <sram dir of the PDK> <output dir>   (needs the klayout Python module)"""

@@ -50,7 +50,7 @@ If S is zero when the frame ends, then A = B, so the output is valid exactly whe
 
 - It is about frames that pass through a lane. A program can also receive a frame and send its own copy with a fresh checksum. No alarm comes then.
 - Valid means valid for the checksum the program set up. A program with the wrong polynomial keeps a promise about the wrong checksum.
-- The chip cannot know whether the program named the right bits.
+- The chip cannot know whether the program named the right bits, or all of them in time. An edit that comes too late is dropped whole and reported in a flag, while the others of the same frame still happen.
 - It is about bits, not about the signal. A program that sets the output to the wrong polarity, pin or bit rate sends a good frame that nobody can read, and no alarm comes.
 - *Whole* means everything after the lane has found the bit clock. The first four bits of an Ethernet preamble are used up for that.
 - The alarm does not hold a bad frame back. It has already left.

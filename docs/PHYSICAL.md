@@ -9,7 +9,7 @@ Final layout `t6`: 8x4 tiles (1724.16 x 710.64 um), IHP SG13CMOS5L, LibreLane 3.
 | Check | Result |
 |---|---|
 | Tiny Tapeout precheck (includes full KLayout DRC) | **10 of 10 pass** ([results](../gds/precheck_results.md)) |
-| Layout matches netlist, supplies included (LVS) | Circuits match uniquely, 0 differences. Standard cells are compared as closed boxes |
+| Layout matches netlist, supplies included (LVS) | Circuits match uniquely, 0 differences. Standard cells and the SRAMs are compared as closed boxes |
 | Supplies, including both SRAMs | All shapes on VPWR and VGND connected |
 | Routing and antenna errors | 0 and 0 |
 | Standard cells | 42,462, filling 57% of the cell area |
@@ -37,7 +37,7 @@ Pad inputs are treated as asynchronous, because each passes at least two flip-fl
 
 The SRAM's LEF (its simplified outline) marks a 6 um gap between two supply columns as blocked. Every power stripe crossing it is then reported as a short, and the flow stops.
 
-`scripts/trim_lef.py` checks all 48 gaps in the PDK's real layout, shows that each is empty with 0.3 um to spare, and opens only those gaps. Power pins are unchanged. LVS and the precheck's DRC then run on the real geometry. The supply check can therefore stay switched on and would still catch a real break.
+`scripts/trim_lef.py` checks all 48 gaps in the PDK's real layout, shows that none holds any Metal4, with 0.3 um to spare, and opens only those gaps. Power pins are unchanged. This check is what makes the change safe, because the later ones would not find a wrong gap for certain: LVS knows the SRAMs only by their outline, and the precheck's DRC, which does see the real geometry, looks at widths and distances, not at connections. The supply check can stay switched on and would still catch a real break.
 
 Three of LibreLane's checks do not stop the build ([src/config.json](../src/config.json)). Each has a substitute:
 
