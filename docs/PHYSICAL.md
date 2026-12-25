@@ -1,8 +1,6 @@
 # Physical design
 
-> This page describes the layout of 18 December. The RTL was corrected since then, and the layout of the corrected version is being built.
-
-Final layout `t5`: 8x4 tiles (1724.16 x 710.64 um), IHP SG13CMOS5L, LibreLane 3.1.0rc1, PDK `e73adb40`, Tiny Tapeout tools for shuttle `ttihp27a`.
+Final layout `t6`: 8x4 tiles (1724.16 x 710.64 um), IHP SG13CMOS5L, LibreLane 3.1.0, PDK `e73adb40`, Tiny Tapeout tools for shuttle `ttihp27a`.
 
 ![Layout](img/layout.png)
 
@@ -11,11 +9,13 @@ Final layout `t5`: 8x4 tiles (1724.16 x 710.64 um), IHP SG13CMOS5L, LibreLane 3.
 | Check | Result |
 |---|---|
 | Tiny Tapeout precheck (includes full KLayout DRC) | **10 of 10 pass** ([results](../gds/precheck_results.md)) |
-| Layout matches netlist (LVS) | Circuits match uniquely, 0 differences |
+| Layout matches netlist, supplies included (LVS) | Circuits match uniquely, 0 differences. Standard cells are compared as closed boxes |
 | Supplies, including both SRAMs | All shapes on VPWR and VGND connected |
 | Routing and antenna errors | 0 and 0 |
-| Standard cells | 41,596, filling 56% of the cell area |
+| Standard cells | 42,462, filling 57% of the cell area |
 | SRAM | 512 x 32 (program), 1024 x 16 (data) |
+
+[gds/signoff.txt](../gds/signoff.txt) has the lines from the tool reports behind this table and the next one.
 
 ## Timing at 60 MHz (16.67 ns)
 
@@ -23,12 +23,13 @@ With 0.25 ns clock uncertainty and 5% derating, from the extracted layout:
 
 | Corner | Setup slack | Hold slack |
 |---|---|---|
-| Slow, 1.08 V, 125 C | **+2.52 ns** | +0.58 ns |
-| Fast, 1.32 V, -40 C | +7.15 ns | +0.09 ns |
+| Slow, 1.08 V, 125 C | **+3.62 ns** | +0.46 ns |
+| Typical, 1.20 V, 25 C | +6.68 ns | +0.20 ns |
+| Fast, 1.32 V, -40 C | +7.16 ns | +0.05 ns |
 
-The slow corner would allow about 70 MHz. 60 MHz is the target because it gives exactly three clocks per half bit of 10 Mbit/s Ethernet and the demo board can produce it.
+The slow corner would allow about 76 MHz. 60 MHz is the target because it gives exactly three clocks per half bit of 10 Mbit/s Ethernet and the demo board can produce it.
 
-No capacitance violations. One net has a slow edge at the slow corner (3.59 ns against a limit of 2.51 ns). Its delay is included in the timing above.
+No slew or load limit is exceeded at any corner. The hold slack at the fast corner is thin, but it already includes the uncertainty and the derating.
 
 Pad inputs are treated as asynchronous, because each passes at least two flip-flops before use (`src/slipstream.sdc`). Power has not been measured with real activity, so no figure is claimed.
 
@@ -38,13 +39,18 @@ The SRAM's LEF (its simplified outline) marks a 6 um gap between two supply colu
 
 `scripts/trim_lef.py` checks all 48 gaps in the PDK's real layout, shows that each is empty with 0.3 um to spare, and opens only those gaps. Power pins are unchanged. LVS and the precheck's DRC then run on the real geometry. The supply check can therefore stay switched on and would still catch a real break.
 
+LibreLane's summary also lists 12,665 power grid violations. It counts them right after the grid is drawn, before the step that connects the two SRAMs. The check on the finished layout finds every shape connected.
+
 ## What helped
 
-| Change | Slow-corner setup | Electrical flags |
+| Change | Slow-corner setup | Slew and load limits exceeded |
 |---|---|---|
 | First complete layout (t4) | +0.20 ns | 58 |
-| Margins for load, slew and setup (t5) | **+2.52 ns** | 2, both on one net |
+| Margins for load, slew and setup (t5, 18 December) | +2.52 ns | 2, both on one net |
+| Corrected RTL, LibreLane 3.1.0 instead of its release candidate (t6) | **+3.62 ns** | 0 |
+
+The last step changed two things at once, so I cannot say which of them gave the gain.
 
 ## Repeat it
 
-On Windows with Docker and WSL: `scripts/harden_docker.sh t5`, then `scripts/precheck_docker.sh t5`. On GitHub the standard `gds` workflow runs the same tools.
+On Windows with Docker and WSL: `scripts/harden_docker.sh t6`, `scripts/precheck_docker.sh t6`, then `scripts/signoff.sh t6`. On GitHub the standard `gds` workflow runs the same tools. The layout that goes to the shuttle is the one GitHub builds.

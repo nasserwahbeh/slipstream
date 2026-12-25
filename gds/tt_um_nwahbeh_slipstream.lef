@@ -438,8 +438,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN clk
     DIRECTION INPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 1.765400 ;
-    ANTENNADIFFAREA 6.046200 ;
+    ANTENNAGATEAREA 1.664000 ;
     PORT
       LAYER Metal4 ;
         RECT 187.050 709.640 187.350 710.640 ;
@@ -609,7 +608,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[0]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.706800 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 56.490 709.640 56.790 710.640 ;
@@ -618,7 +617,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[1]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 52.650 709.640 52.950 710.640 ;
@@ -627,7 +626,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[2]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 48.810 709.640 49.110 710.640 ;
@@ -636,7 +635,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[3]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 44.970 709.640 45.270 710.640 ;
@@ -645,7 +644,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[4]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 41.130 709.640 41.430 710.640 ;
@@ -654,7 +653,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[5]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 37.290 709.640 37.590 710.640 ;
@@ -663,7 +662,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[6]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 33.450 709.640 33.750 710.640 ;
@@ -672,7 +671,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_oe[7]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 29.610 709.640 29.910 710.640 ;
@@ -681,7 +680,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[0]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 87.210 709.640 87.510 710.640 ;
@@ -690,7 +689,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[1]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 83.370 709.640 83.670 710.640 ;
@@ -699,7 +698,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[2]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 79.530 709.640 79.830 710.640 ;
@@ -708,7 +707,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[3]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 75.690 709.640 75.990 710.640 ;
@@ -717,7 +716,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[4]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 71.850 709.640 72.150 710.640 ;
@@ -726,7 +725,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[5]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 68.010 709.640 68.310 710.640 ;
@@ -735,7 +734,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[6]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 64.170 709.640 64.470 710.640 ;
@@ -744,7 +743,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uio_out[7]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.662000 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 60.330 709.640 60.630 710.640 ;
@@ -762,7 +761,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[1]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.706800 ;
+    ANTENNADIFFAREA 0.708600 ;
     PORT
       LAYER Metal4 ;
         RECT 114.090 709.640 114.390 710.640 ;
@@ -771,7 +770,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[2]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 110.250 709.640 110.550 710.640 ;
@@ -780,7 +779,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[3]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 106.410 709.640 106.710 710.640 ;
@@ -789,7 +788,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[4]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 102.570 709.640 102.870 710.640 ;
@@ -798,7 +797,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[5]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 98.730 709.640 99.030 710.640 ;
@@ -807,7 +806,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[6]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 94.890 709.640 95.190 710.640 ;
@@ -816,7 +815,7 @@ MACRO tt_um_nwahbeh_slipstream
   PIN uo_out[7]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.708600 ;
+    ANTENNADIFFAREA 0.632400 ;
     PORT
       LAYER Metal4 ;
         RECT 91.050 709.640 91.350 710.640 ;
@@ -828,11 +827,11 @@ MACRO tt_um_nwahbeh_slipstream
       LAYER Metal1 ;
         RECT 2.880 3.560 1721.280 707.080 ;
       LAYER Metal2 ;
-        RECT 2.780 0.275 1720.905 709.525 ;
+        RECT 2.775 0.275 1720.900 709.945 ;
       LAYER Metal3 ;
-        RECT 3.215 0.320 1720.945 709.485 ;
+        RECT 2.735 0.315 1720.465 709.900 ;
       LAYER Metal4 ;
-        RECT 6.140 709.430 29.400 709.640 ;
+        RECT 6.620 709.430 29.400 709.640 ;
         RECT 30.120 709.430 33.240 709.640 ;
         RECT 33.960 709.430 37.080 709.640 ;
         RECT 37.800 709.430 40.920 709.640 ;
@@ -875,10 +874,10 @@ MACRO tt_um_nwahbeh_slipstream
         RECT 179.880 709.430 183.000 709.640 ;
         RECT 183.720 709.430 186.840 709.640 ;
         RECT 187.560 709.430 190.680 709.640 ;
-        RECT 191.400 709.430 1715.620 709.640 ;
-        RECT 6.140 707.290 1715.620 709.430 ;
-        RECT 6.140 707.070 457.370 707.290 ;
-        RECT 6.140 3.570 7.410 707.070 ;
+        RECT 191.400 709.430 1710.340 709.640 ;
+        RECT 6.620 707.290 1710.340 709.430 ;
+        RECT 6.620 707.070 457.370 707.290 ;
+        RECT 6.620 3.570 7.410 707.070 ;
         RECT 10.640 3.570 13.030 707.070 ;
         RECT 16.260 3.570 29.890 707.070 ;
         RECT 33.120 3.570 35.510 707.070 ;
@@ -917,7 +916,7 @@ MACRO tt_um_nwahbeh_slipstream
         RECT 399.090 3.570 407.100 707.070 ;
         RECT 410.330 3.570 412.720 707.070 ;
         RECT 415.950 3.570 457.370 707.070 ;
-        RECT 6.140 3.350 457.370 3.570 ;
+        RECT 6.620 3.350 457.370 3.570 ;
         RECT 459.890 3.350 462.990 707.290 ;
         RECT 465.510 3.350 502.330 707.290 ;
         RECT 504.850 3.350 507.950 707.290 ;
@@ -963,7 +962,7 @@ MACRO tt_um_nwahbeh_slipstream
         RECT 1404.050 3.350 1407.150 707.290 ;
         RECT 1409.670 3.350 1446.490 707.290 ;
         RECT 1449.010 3.350 1452.110 707.290 ;
-        RECT 1454.630 707.070 1715.620 707.290 ;
+        RECT 1454.630 707.070 1710.340 707.290 ;
         RECT 1454.630 3.570 1491.090 707.070 ;
         RECT 1494.320 3.570 1496.710 707.070 ;
         RECT 1499.940 3.570 1513.570 707.070 ;
@@ -984,9 +983,9 @@ MACRO tt_um_nwahbeh_slipstream
         RECT 1674.830 3.570 1677.220 707.070 ;
         RECT 1680.450 3.570 1694.080 707.070 ;
         RECT 1697.310 3.570 1699.700 707.070 ;
-        RECT 1702.930 3.570 1715.620 707.070 ;
-        RECT 1454.630 3.350 1715.620 3.570 ;
-        RECT 6.140 0.695 1715.620 3.350 ;
+        RECT 1702.930 3.570 1710.340 707.070 ;
+        RECT 1454.630 3.350 1710.340 3.570 ;
+        RECT 6.620 0.275 1710.340 3.350 ;
   END
 END tt_um_nwahbeh_slipstream
 END LIBRARY

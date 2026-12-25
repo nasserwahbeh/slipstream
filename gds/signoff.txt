@@ -1,0 +1,29 @@
+Extracted by scripts/signoff.sh from the LibreLane run. Times in ns, 60 MHz clock (16.67 ns).
+
+corner                   setup slack  hold slack  slew  load   (slack: worst path; slew and load: violations)
+nom_slow_1p08V_125C            3.619       0.461     0     0
+nom_typ_1p20V_25C              6.679       0.200     0     0
+nom_fast_1p32V_m40C            7.158       0.051     0     0
+
+design__instance__count__stdcell              42462
+design__instance__utilization__stdcell        0.571637
+route__drc_errors                             0
+antenna__violating__nets                      0
+antenna__violating__pins                      0
+design__critical_disconnected_pin__count      0
+design__lvs_error__count                      0
+magic__illegal_overlap__count                 0
+
+68-netgen-lvs/reports/lvs.netgen.rpt
+    Final result: Circuits match uniquely.
+
+60-openroad-irdropreport/openroad-irdropreport.log
+    [INFO PSM-0040] All shapes on net VPWR are connected.
+    Average IR drop  : 5.27e-05 V
+    Worstcase IR drop: 3.69e-04 V
+    [INFO PSM-0040] All shapes on net VGND are connected.
+    Average IR drop  : 5.12e-05 V
+    Worstcase IR drop: 2.53e-04 V
+
+design__power_grid_violation__count 12665 
+    counted right after the power grid is drawn, before the step that connects the two SRAMs; the lines above are the check of the finished layout

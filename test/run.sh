@@ -18,4 +18,5 @@ export -f one
 tests() { awk '/^@cocotb.test/ { t = 1; next } t && /^async def/ { t = 0; split($3, n, "("); f = FILENAME; gsub(/.*[/]|[.]py$/, "", f); print f ":" n[1] }' "$@"; }
 [ "$1" = all ] && set -- $(tests test_*.py)
 [ "$1" = trial ] && set -- $(tests ../trial/test_*.py)
+[ $# -gt 0 ] || { echo "no tests found"; exit 1; }
 printf '%s\n' "$@" | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'one "$1"' _ {}
