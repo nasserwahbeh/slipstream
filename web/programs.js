@@ -45,8 +45,10 @@ export const MENU = [
       about: 'The program of part 1. It writes V0 to V3 over the bytes from offset WHERE on.' },
     { file: 'firmware/eth_tail.s', name: 'Ethernet: change a byte, any length', words: '', outside: 'ethernet', time: 120, view: [31, 39], decode: 'ethernet ui3, ethernet uo2',
       about: 'Holds the last 38 bits, so it can correct the checksum without knowing how long the frame is. Byte 20 becomes 5A.' },
+    { file: 'firmware/eth_limit.s', name: 'Ethernet: stop an order above a limit', words: '', outside: 'ethernet', time: 120, view: [57, 64], decode: 'ethernet ui3, ethernet uo2',
+      about: 'The order asks for 0100, which is above LIMIT. Its beginning has already left, so the program inverts one byte behind the price. The receiver finds the checksum wrong and drops the frame. Set LIMIT to 100 and the order passes.' },
   ] },
-  { group: 'heldout: drawn by hash from my list of 20, after the hardware was frozen', programs: [
+  { group: 'heldout: eight of a list of 20, drawn by a hash after the hardware was frozen', programs: [
     { file: 'heldout/hd44780.s', name: 'HD44780 text display', words: '028 201 148 169', outside: 'nothing', time: 3000, decode: '',
       about: 'Sets the display up, clears it and writes "Hi", four bits at a time.' },
     { file: 'heldout/lin.s', name: 'LIN', words: '212', outside: 'lin', bytes: 'CA FE A3', time: 5000, decode: 'uart uo2 19200, uart ui3 19200',

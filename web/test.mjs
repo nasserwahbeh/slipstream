@@ -191,6 +191,7 @@ const GIVES = {
   'firmware/eth_port.s': ['1: 0040', `uo2 ${bytes(udpFrame('Hello'))}`],
   'firmware/eth_rewrite.s': ['0: 0000', `ui3 ${bytes(udpFrame(MESSAGE))}`, `uo2 ${bytes(edited(50, [0xDE, 0xAD, 0xBE, 0xEF]))}`],
   'firmware/eth_tail.s': ['0: 0000', `ui3 ${bytes(udpFrame(MESSAGE))}`, `uo2 ${bytes(edited(20, [0x5A]))}`],
+  'firmware/eth_limit.s': ['0: 0008', `ui3 ${bytes(udpFrame(MESSAGE))}`, `uo2 ${bytes(udpFrame(MESSAGE).map((b, i) => (i === 57 ? b ^ 255 : b)))} (checksum wrong)`],
   'heldout/hd44780.s': [display, 'command 28, command 01, data 48, data 69'],
   'heldout/lin.s': ['1: 00CA 00FE 0001', 'uo2 00 (no stop bit) 55 92', 'ui3 CA FE A3'],
   'heldout/nec.s': [nec, '32 bits after 9 ms, address 5A, command 0C'],
@@ -210,7 +211,8 @@ await check('menu', async () => {
     got.push(...readPins(r, p.decode));
     if (judge >= 0) got.push(want.splice(judge, 1)[0](pin));
     assert.deepEqual(got, want, `${p.file}: ${got.join(' | ')}`);
-    assert.ok(!r.full && r.waiting.every((n) => n === 0) && !(r.status >> 12 & 7), `${p.file}: status ${hex(r.status, 4)}, waiting ${r.waiting}`);
+    const alarm = p.file === 'firmware/eth_limit.s' ? 2 : 0;         // it spoils a frame on purpose
+    assert.ok(!r.full && r.waiting.every((n) => n === 0) && (r.status >> 12 & 7) === alarm, `${p.file}: status ${hex(r.status, 4)}, waiting ${r.waiting}`);
     const names = new Set([...assemble(text(`../${p.file}`)).pins.values(), ...p.decode.split(/[\s,]+/)]);
     assert.ok([...names].some((n) => n in TRACE_BIT && pin(n).times.length), `${p.file}: nothing moves`);
   }
