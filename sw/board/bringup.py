@@ -30,7 +30,7 @@ def soft_spi(tt):
     return xfer
 
 
-def main():
+def main(words=1024):
     from ttboard.demoboard import DemoBoard
     tt = DemoBoard.get()
     tt.shuttle.tt_um_nwahbeh_slipstream.enable()
@@ -38,7 +38,7 @@ def main():
     tt.reset_project(True)
     tt.reset_project(False)
     s = Slipstream(soft_spi(tt))
-    bad = s.check()
+    bad = s.check(words)
     print('self test:', bad or 'ID and both memories good')
     if bad:
         return

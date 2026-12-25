@@ -1,7 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Runs the board driver against the simulated chip, so that only the wiring is new when a real chip arrives."""
+import contextlib
+import io
+import re
+import subprocess
+import tempfile
+from types import ModuleType, SimpleNamespace
+
 import cocotb
 from cocotb.task import bridge, resume
+from cocotb.triggers import First, Timer, ValueChange
 
 from bench import *
 from test_more import OneWire
@@ -48,6 +56,49 @@ async def driver(dut):
         return out
 
     assert await session() == [(1, 0), (1, 0x55), (1, 0xFF), (1, 0x81)]
+
+
+@cocotb.test()
+async def bringup(dut):
+    """sw/board/bringup.py itself, down to the single pin writes. Only Tiny Tapeout's library is replaced, by what its documentation says.
+    It tests 64 words of each memory here; all 1024 take 1.8 million clocks (main() without an argument). They passed on 25 December 2026."""
+    top = re.search(r'top_module: *"(\w+)"', pathlib.Path(H, '..', 'info.yaml').read_text(encoding='utf8'))[1]
+    calls = []
+    dut.ena.value, dut.rst_n.value, dut.ui_in.value = 1, 0, 0
+    cocotb.start_soon(Clock(dut.clk, 16666, unit='ps').start())
+    await FallingEdge(dut.clk)
+
+    async def pads():                       # nothing is wired: a pad shows what the chip drives, or its pull-up
+        while True:
+            dut.uio_in.value = (I(dut.uio_out.value) | ~I(dut.uio_oe.value)) & 255
+            await First(ValueChange(dut.uio_out), ValueChange(dut.uio_oe))
+
+    @resume
+    async def put(pin, v):
+        pin.value = v
+        await Timer(5 * 16666, unit='ps')   # SPI at 6 MHz, the fastest the spec allows. MicroPython is far slower
+
+    cocotb.start_soon(pads())
+    lib = ModuleType('ttboard.demoboard')
+    lib.DemoBoard = SimpleNamespace(get=lambda: SimpleNamespace(
+        shuttle=SimpleNamespace(**{top: SimpleNamespace(enable=lambda: calls.append(top))}),
+        clock_project_PWM=calls.append,
+        reset_project=lambda on: put(dut.rst_n, int(not on)),
+        ui_in=type('Port', (), {'value': property(None, lambda _, v: put(dut.ui_in, v))})(),
+        uo_out=type('Port', (), {'value': property(lambda _: I(dut.uo_out.value))})()))
+    sys.modules.update({'ttboard': ModuleType('ttboard'), 'ttboard.demoboard': lib})
+    from bringup import main
+
+    @bridge
+    def session():
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d), contextlib.redirect_stdout(io.StringIO()) as out:
+            sw = pathlib.Path(H, '..', 'sw')
+            subprocess.run([sys.executable, sw / 'ssasm.py', sw / 'board' / 'loopback.s', '-o', 'loopback.hex'], check=True)
+            main(64)
+        return out.getvalue().splitlines()
+
+    assert await session() == ['self test: ID and both memories good', 'UART loopback through uio[0]: 52 of 52 bytes good']
+    assert calls == [top, 60_000_000]
 
 
 @cocotb.test()

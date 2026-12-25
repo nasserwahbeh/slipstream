@@ -28,18 +28,18 @@ class Slipstream:
         r = self.x(bytes([w >> 8, w & 255, 0]) + bytes(2 * n))[3:]
         return [r[2 * i] << 8 | r[2 * i + 1] for i in range(n)]
 
-    def check(self):
+    def check(self, words=1024):
         """Is the chip there, and do both memories hold data? Returns a list of problems, empty if all is well.
-        Stops every thread and overwrites both memories."""
+        Stops every thread and overwrites the first words of both memories: all 1024 if not told otherwise."""
         bad = []
         if self.read(2, 3)[0] != ID:
             return ['wrong ID: check the SPI wiring, the clock and reset']
         self.run(0)
-        for space, size, name in ((0, 1024, 'program'), (1, 1024, 'data')):
+        for space, name in ((0, 'program'), (1, 'data')):
             for seed in (0x5A5A, 0xA5A5):
-                for a in range(0, size, 64):
+                for a in range(0, words, 64):
                     self.write(space, a, [(a + i) * 0x9E37 & 0xFFFF ^ seed for i in range(64)])
-                for a in range(0, size, 64):
+                for a in range(0, words, 64):
                     if self.read(space, a, 64) != [(a + i) * 0x9E37 & 0xFFFF ^ seed for i in range(64)]:
                         bad.append('%s memory fails near %d' % (name, a))
         return bad
