@@ -12,6 +12,7 @@ LGET = dict(stat=0, ipos=1, opos=2, rl=3, rh=4, sl=5, sh=6)
 CFG = dict(period=0, frac=1, phase=2, evt=3, od=4)
 LIMIT = dict(frac=255, pfrac=255, evt=127, od=255, lag=47, width=32, pins=0x3FFF, fpos=0x3FFF, cmd=15)   # field sizes, SPEC sections 4 and 5
 GET = dict(now=0, flags=1, etime=2, pins=3, tid=4)
+NEEDS = {'.equ': 'a name and a value', '.pin': 'a name and a pad', '.thread': 'a number'}
 ILL = 2 << 28                            # fills unused words: a thread that runs off its end stops and sets ILL
 for n in (0, 1):
     CFG.update({f'l{n}.{k}': 16 * (n + 1) + v for k, v in LREG.items()})
@@ -53,7 +54,7 @@ def evaluate(text, names):
         raise AsmError(f'cannot evaluate "{text}"')
     try:
         return go(ast.parse(text.strip(), mode='eval').body)
-    except (SyntaxError, ZeroDivisionError):
+    except (SyntaxError, ValueError, ZeroDivisionError):
         raise AsmError(f'cannot parse "{text}"') from None
 
 
@@ -92,7 +93,7 @@ def assemble(src, defs=None):
                     raise AsmError(f'unknown directive {w[0]}')
                 continue
         except (AsmError, IndexError, ValueError) as e:
-            raise AsmError(f'line {no}: {e}') from None
+            raise AsmError(f'line {no}: {e if isinstance(e, AsmError) else f"{w[0]} needs {NEEDS[w[0]]}"}') from None
         lines.append((no, pc, s, raw))
         entry = {t: pc if e is None else e for t, e in entry.items()}
         pc += 1

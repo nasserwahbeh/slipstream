@@ -13,5 +13,6 @@ check "random programs and host traffic: model against RTL" python test/cosim/co
 check "random frames through a lane" test/lane/run.sh "${FRAMES:-1500}"
 check "tests at the pins" test/run.sh all
 if [ -d "$SIGROKDECODE_DIR" ]; then check "second draw, read by sigrok" test/run.sh trial; else echo "== second draw: skipped, see trial/judge.py for what it needs"; fi
+if command -v node > /dev/null; then check "browser version against Icarus Verilog" node web/test.mjs; else echo "== browser version: skipped, needs Node.js"; fi
 [ $rc = 0 ] && echo "ALL CHECKS PASSED" || echo "SOMETHING FAILED"
 exit $rc
