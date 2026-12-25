@@ -36,10 +36,10 @@ def program(R):
         elif op == 9 and R.random() < .6: w = w & ~(7 << 19) | R.randrange(4) << 19
         elif op == 10 and R.random() < .5: op, w = 4, 8 << 24 | base | R.randrange(128)
         elif op == 13:
-            ix = R.choice([0, 0, 0, 1, 2, 2, 3, 3, 4, 7, R.randrange(16, 48)])
+            ix = R.choice([0, 0, 0, 1, 2, 2, 3, 3, 4, 7, R.randrange(16, 64)])
             v = {0: R.choice([0, 1, 4, 5, 6, 7, 8, 9, 11, 16, 23]), 2: R.randrange(0, 14)}.get(ix, R.getrandbits(16))
             w = ix << 22 | (1 << 17 if ix in (0, 2) or R.random() < .6 else 0) | R.randrange(8) << 19 | v
-        elif op == 14: w = w & ~(63 << 19) | R.choice([0, 1, 2, 3, 4, 9, R.randrange(16, 48), R.randrange(16, 48)]) << 19
+        elif op == 14: w = w & ~(63 << 19) | R.choice([0, 1, 2, 3, 4, 9, R.randrange(16, 48), R.randrange(16, 64)]) << 19
         elif op == 15:
             sub = R.choice([0, 2, 2, 3, 4, 4, 5] if R.random() < .97 else [1, 9])
             w = w & 0x00FFFFFF | sub << 24

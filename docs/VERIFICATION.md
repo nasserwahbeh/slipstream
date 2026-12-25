@@ -71,10 +71,13 @@ NEC and RC5 are simulated with time compressed eight times.
 |---|---|---|
 | 41 | 93 of 100 | Five showed gaps in the tests, closed since. One shows only with a GAP that the specification forbids. One changes nothing that can be seen |
 | 42, after closing those | 95 of 100 | Two gaps, closed since. One starts the clock recovery 4 ns late, which it tolerates. Two change a value in an idle lane that is written again before it is used |
+| 43, after closing those | 93 of 100 | Five gaps, closed since. One is caught by a test that this script did not run, and now does. One changes a filler bit that never reaches the wire |
+
+So 281 of 300 at first. The rate does not rise from round to round, because every round finds places that no earlier one touched. Expect about one small fault in twenty to pass the tests of a design like this one.
 
 ## 6. After layout
 
-`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. Sixteen pass on the layout of 18 December. The run on the layout of the corrected RTL follows.
+`scripts/gl_test.sh <netlist>` runs the same pin-level tests on the final gates with the PDK's cell models. All 58 that need nothing but the pins pass on the final layout. The other three look at registers inside the RTL.
 
 These check logic, not delays. Delays are covered by static timing at all three corners. See [PHYSICAL.md](PHYSICAL.md) for LVS, DRC and precheck.
 

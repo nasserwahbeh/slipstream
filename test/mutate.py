@@ -46,17 +46,18 @@ PIN_TESTS = {
     'ss_lane.v': [
         'test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus', 'test_more:uart_lane', 'test_more:flags',
         'test_more:gaps', 'test_robust:alarm_misplaced', 'test_robust:edit_behind_the_end', 'test_robust:messages_back_to_back',
-        'test_robust:frame_runs_dry', 'test_robust:first_use_of_a_lane',
+        'test_robust:frame_runs_dry', 'test_robust:first_use_of_a_lane', 'test_robust:alarm_frame_given_up',
     ],
     'ss_core.v': [
         'test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:rewrite', 'test_eth:port', 'test_more:uart_lane',
         'test_robust:stop_cancels_armed_action',
         'test_robust:lane_and_thread_share_a_pin', 'test_robust:lane_keeps_to_its_mask', 'test_robust:quiet_reset', 'test_robust:push_race',
+        'test_robust:lanes_answer_only_their_owner',
     ],
     'ss_host.v': [
         'test_host', 'test_proto:uart', 'test_eth:port', 'test_more:flags', 'test_more:gaps', 'test_robust:program_write_refused',
         'test_robust:push_race', 'test_robust:broken_off_transfers', 'test_robust:short_chip_select_pause', 'test_robust:alarm_misplaced',
-        'test_robust:alarm_lane_1', 'test_board:driver',
+        'test_robust:alarm_lane_1', 'test_robust:chip_select_rises_early', 'test_board:driver',
     ],
 }  # fmt: skip
 

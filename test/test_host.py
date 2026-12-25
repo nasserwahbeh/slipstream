@@ -26,6 +26,9 @@ async def host(dut):
     # one long read takes several entries: header, data, header, data, and an empty header
     await b.load('\n.thread 0\n mov r0, 1234\n push host, r0\n mov r0, 77\n push host, r0\n halt\n'); await b.clk(80)
     assert (await b.rd(3, 0, 5)) == [0x8002, 1234, 0x8001, 77, 0]
+    # each thread's own pc
+    await b.load(''.join(f'\n.thread {t}\n.org {100 * t + 7}\n nop\n halt\n' for t in range(4))); await b.clk(40)
+    assert await b.rd(2, 16, 4) == [8, 108, 208, 308]
 
 @cocotb.test()
 async def reload(dut):

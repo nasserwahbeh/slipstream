@@ -1,0 +1,101 @@
+proof      ss_lane.v:374 "&&" -> "||"  | wire       starve = m_retime && started && otick && (fill == 6'd0) && !ended;
+proof      ss_lane.v:426 "" -> "!"  | else if (pop_cov && e_hit) est <= 1'b1;
+random     ss_lane.v:167 "4'd7" -> "4'd6"  | wire tx_bit_end = m_async ? (sidx == idx_stop) : (sidx == 4'd7 || (tx_chk && chk_left == 6
+random     ss_core.v:364 "16'd0" -> "16'd1"  | if (op_alu) begin fz[t] <= (ar == 16'd0); fc[t] <= ac; end
+random     ss_core.v:168 "||" -> "&&"  | wire needs_arm = op_pin || op_wait || op_cfg || op_get || op_misc ||
+random     ss_lane.v:271 "==" -> "!="  | if ((sidx == 4'd0 && x) || sidx == idx_stop) on <= 1'b0;
+random     ss_core.v:207 "3'd0" -> "3'd1"  | wire [3:0] qemp  = {qn[3] == 3'd0, qn[2] == 3'd0, qn[1] == 3'd0, qn[0] == 3'd0};
+test_host  ss_host.v:120 "1'b1" -> "1'b0"  | SP_QUEUE: begin push <= 1'b1; push_t <= ad[1:0]; push_d <= sn;
+random     ss_core.v:189 "!" -> ""  | wire lget_ok = !lown_s || lg_v[lsel];
+proof      ss_host.v:74 "" -> "!"  | if (push_ack) begin push <= 0; if (qfull[push_t]) refused <= 1'b1; end   // a thread fille
+random     ss_lane.v:199 "&&" -> "||"  | if (on && tmr0) begin
+random     ss_core.v:240 " ^ " -> " | "  | F_CRC:  ar = {xa[14:0], 1'b0} ^ ((xa[15] ^ fc[t]) ? bb : 16'd0);
+random     ss_core.v:520 "+ 2'd1" -> "- 2'd1"  | else if (hpush_go) begin q[{h_push_t, qw[h_push_t]}] <= h_push_d; qw[h_push_t] <= qw[h_pus
+test_host  ss_host.v:57 "16'd0" -> "16'd1"  | default: rr = 16'd0;
+random     ss_core.v:189 "||" -> "&&"  | wire lget_ok = !lown_s || lg_v[lsel];
+test_host  ss_host.v:111 "<= " -> "<= ~"  | SP_DATA: begin dm_d <= sn; dm_req <= 1'b1; dm_we <= 1'b1; if (dm_req) refused <= 1'b1; end
+random     ss_core.v:371 "<= " -> "<= ~"  | else if (done) pc[t] <= pcn;
+test_proto:uart ss_core.v:526 "+ 3'd1" -> "- 3'd1"  | if (h_pop && on != 4'd0) orp <= orp + 3'd1;
+random     ss_core.v:145 "==" -> "!="  | wire op_push = (op == OP_PUSH), op_pop = (op == OP_POP), op_lput = (op == OP_LPUT), op_lge
+proof      ss_lane.v:432 "6'd1" -> "6'd0"  | if (fl_start) begin flushing <= (width != 6'd1); flcnt <= width - 6'd1; paid <= 1'b1; end
+proof      ss_lane.v:465 "&&" -> "||"  | end else if (!m_async && started) begin
+random     ss_lane.v:406 "==" -> "!="  | (k == K_COV && !m_tx && fvalid && opos == fpos) ||
+random     ss_lane.v:305 "+ 4'd1" -> "- 4'd1"  | wire       tap_byte = in_cov && (tap_n + 4'd1 == tap_len);
+random     ss_core.v:365 "||" -> "&&"  | if (op_pin && (outA || outB)) fc[t] <= obit;
+random     ss_lane.v:253 "3'd3" -> "3'd2"  | icnt <= (in_win && good == 3'd3) ? cell4 + e0 : e0;
+random     ss_lane.v:271 "==" -> "!="  | if ((sidx == 4'd0 && x) || sidx == idx_stop) on <= 1'b0;
+proof      ss_lane.v:282 "2'd1" -> "2'd0"  | 2'b11: begin if (tbn == 2'd1) tb0 <= lput_d; else begin tb0 <= tb1; tb1 <= lput_d; end end
+proof      ss_core.v:491 "~" -> ""  | if (cfg_go && cidx == {2'd0, C_OD}) od <= (od & ~mk8) | (cfg_v[7:0] & mk8);
+random     ss_core.v:170 "!" -> ""  | wire st_arm = av[t] && (a_in[t] || (!fire[t] && needs_arm));
+proof      ss_lane.v:425 "+ 2'd1" -> "- 2'd1"  | if (e_rm) begin eq_r <= eq_r + 2'd1; est <= 1'b0; end
+random     ss_core.v:523 "||" -> "&&"  | qn[iq] <= qn[iq] + {2'b0, (push_q && pdst[1:0] == iq[1:0]) || (hpush_go && h_push_t == iq[
+test_host  ss_host.v:111 "1'b1" -> "1'b0"  | SP_DATA: begin dm_d <= sn; dm_req <= 1'b1; dm_we <= 1'b1; if (dm_req) refused <= 1'b1; end
+random     ss_core.v:359 "!" -> ""  | if (op_ld) ldp[t] <= !ldp[t];
+random     ss_lane.v:241 "" -> "!"  | if (tx_take) begin tsh <= tb0; tx_chk <= 1'b0; on <= 1'b1; end
+SURVIVED   ss_host.v:56 "5'd17" -> "5'd16"  | 5'd16, 5'd17, 5'd18, 5'd19: rr = {7'b0, pc[9*rad[1:0] +: 9]};
+lint       ss_lane.v:494 "4'd0" -> "4'd1"  | 4'd0: get_d = {9'b0, f_early, f_under, f_lock, f_dirty, f_ovf, f_late, act};
+random     ss_core.v:395 "||" -> "&&"  | assign fire[g] = av[g] && (a_sync[g] == ON_NEXT ||
+random     ss_lane.v:486 "&&" -> "||"  | if ((sy_v && full && !clr) || (m_tap && tap_byte && (tend || !tap_ok)) || (e_add && !e_add
+proof      ss_lane.v:404 "&&" -> "||"  | wire fl_start = (width != 6'd0) && !flushing &&
+test_host  ss_host.v:98 "5'd7" -> "5'd6"  | end else if (st == DUMMY && n == 5'd7) begin st <= DATA; n <= 0; end
+random     ss_lane.v:484 "&&" -> "||"  | if (cmd && cfg_d[1]) begin f_late <= 0; f_ovf <= 0; f_dirty <= 0; f_lock <= 0; f_under <= 
+proof      ss_lane.v:104 "1'b0" -> "1'b1"  | always @* for (i = 0; i < 32; i = i + 1) ones[i] = ({1'b0, i[5:0]} + {1'b0, width}) >= 7'd
+random     ss_lane.v:335 "2'd1" -> "2'd0"  | tq_w <= tq_w + 2'd1;
+random     ss_lane.v:90 "<= " -> "<= ~"  | C_PER:   per <= cfg_d;
+random     ss_lane.v:258 "" -> "!"  | end else if (hit) begin
+random     ss_lane.v:271 "||" -> "&&"  | if ((sidx == 4'd0 && x) || sidx == idx_stop) on <= 1'b0;
+random     ss_core.v:367 "" -> "!"  | if (op_misc && sub == M_LC) lc[t] <= cfg_v[7:0];
+test_host  ss_host.v:105 "<= " -> "<= ~"  | SP_PROG: if (!ad[0]) im_d[15:0] <= sn;                  // low half first; the high half s
+random     ss_lane.v:374 "==" -> "!="  | wire       starve = m_retime && started && otick && (fill == 6'd0) && !ended;
+test_host  ss_host.v:116 "5'd9" -> "5'd8"  | 5'd8, 5'd9, 5'd10, 5'd11: mask[14*ad[1:0] +: 14] <= sn[13:0];
+random     ss_lane.v:202 "==" -> "!="  | else if (m_par && sidx == idx_par) src_k = K_PAR;
+proof      ss_host.v:103 "<= " -> "<= ~"  | rad <= ad;
+SURVIVED   ss_core.v:268 "16'd0" -> "16'd1"  | if (gidx[5:4] == 2'd1) gq = own0 ? lq0 : 16'd0;
+test_eth:port ss_core.v:302 "&&" -> "||"  | J_ACT1:   cond = own1 && l_act[1];
+SURVIVED   ss_core.v:300 "&&" -> "||"  | J_RX1:    cond = own1 && lg_v[1];
+random     ss_core.v:433 "" -> "!"  | if (use_t[g] && tp[g]) f_late[g] <= 1'b1;
+random     ss_core.v:48 "4'd12" -> "4'd13"  | OP_ST = 4'd8, OP_PUSH = 4'd9, OP_POP = 4'd10, OP_LPUT = 4'd11, OP_LGET = 4'd12, OP_CFG = 4
+proof      ss_lane.v:361 "6'd1" -> "6'd0"  | if (push) wp <= (wp == DEPTH - 6'd1) ? 6'd0 : wp + 6'd1;
+random     ss_lane.v:335 "+ 2'd1" -> "- 2'd1"  | tq_w <= tq_w + 2'd1;
+random     ss_lane.v:377 "||" -> "&&"  | (m_retime ? (started ? otick : (over || ended)) : (over || (ended && otick)));
+test_more:uart_lane ss_core.v:194 "&&" -> "||"  | .get_off(gidx[3:0]), .get_d(lq0), .lput(lput_go && !lsel), .lput_d(xb[7:0]), .lput_rdy(lp_
+random     ss_lane.v:406 "&&" -> "||"  | (k == K_COV && !m_tx && fvalid && opos == fpos) ||
+SURVIVED   ss_host.v:134 "1'b0" -> "1'b1"  | if (n == 5'd0) begin cdat <= ndat; miso <= rdq[15]; so <= {rdq[14:0], 1'b0}; end
+proof      ss_lane.v:224 "" -> "!"  | if (abort) tbn <= 0;
+random     ss_core.v:157 "||" -> "&&"  | wire pin_wr = (outA || outB) && xi[7];
+test_eth:rewrite ss_lane.v:508 "2'd0" -> "2'd1"  | assign adrv = drv && (pinr[13:12] != 2'd0);
+SURVIVED   ss_host.v:90 "!" -> ""  | if (im_req && !im_we) im_req <= 0;       // abandon an unserved read
+SURVIVED   ss_lane.v:79 "||" -> "&&"  | wire abort      = (cmd && cfg_d[3]) || !m_en || mode_new;
+test_host  ss_host.v:27 "&&" -> "||"  | wire up = sck[1] && !sck[2], dn = !sck[1] && sck[2];
+random     ss_lane.v:168 "!=" -> "=="  | wire chk_more = fend && fend_crc && (chk_left != 6'd0);
+random     ss_lane.v:93 "<= " -> "<= ~"  | C_SOF:   sofr <= cfg_d;
+random     ss_core.v:119 "!" -> ""  | assign h_im_ack = h_im_req && !im_thr;
+proof      ss_core.v:499 "&&" -> "||"  | if (l_drv[1]  && lm1[l_op1]) begin pv[l_op1] = l_ov[1]; pe[l_op1] = 1'b1; end
+random     ss_lane.v:375 "&&" -> "||"  | assign ends = !clr && !ended && (end_in || starve || (sy_v && full));
+test_proto:uart ss_core.v:526 "3'd1" -> "3'd0"  | if (h_pop && on != 4'd0) orp <= orp + 3'd1;
+random     ss_core.v:387 "==" -> "!="  | wire cw = cfg_go && me && cidx[5:4] == 2'd0;
+test_host  ss_host.v:27 "!" -> ""  | wire up = sck[1] && !sck[2], dn = !sck[1] && sck[2];
+proof      ss_lane.v:476 "||" -> "&&"  | wire cut    = (abort && (active || sy_v)) || starve || (sy_v && full);       // something 
+random     ss_core.v:434 "&&" -> "||"  | if ((ee[g] && ep[g] && !use_e[g]) || (ne[g] && np[g] && !use_n[g])) f_ovr[g] <= 1'b1;
+proof      ss_lane.v:361 "+ 6'd1" -> "- 6'd1"  | if (push) wp <= (wp == DEPTH - 6'd1) ? 6'd0 : wp + 6'd1;
+random     ss_lane.v:485 "||" -> "&&"  | if (e_drop || (frame_done && (eq_n != 3'd0 || e_add))) f_late <= 1'b1;     // came too lat
+random     ss_lane.v:254 "3'd3" -> "3'd2"  | got <= in_win && (good == 3'd3); gbit <= x;
+test_host  ss_host.v:55 "5'd12" -> "5'd13"  | 5'd12: rr = {12'b0, lown};
+proof      ss_lane.v:463 "<= " -> "<= ~"  | if (m_async) ov <= ob;
+proof      ss_lane.v:411 "==" -> "!="  | (k == K_FRM) ? 1'b0 :
+proof      ss_core.v:499 "" -> "!"  | if (l_drv[1]  && lm1[l_op1]) begin pv[l_op1] = l_ov[1]; pe[l_op1] = 1'b1; end
+random     ss_core.v:286 "!=" -> "=="  | wire lcnz = (lcm != 8'd0);
+lint       ss_core.v:52 "4'd13" -> "4'd12"  | F_CMP = 4'd8, F_CRC = 4'd9, F_RCL = 4'd10, F_RCR = 4'd11, F_SWAP = 4'd12, F_TST = 4'd13, F
+test_host  ss_host.v:130 "12'd1" -> "12'd0"  | rad <= (sp == SP_QUEUE) ? ad : ad + 12'd1; rq_start <= 1'b1;
+random     ss_lane.v:364 "&&" -> "||"  | cfill <= cfill + {5'b0, push && in_k == K_COV} - {5'b0, pop && k == K_COV};
+random     ss_lane.v:219 "16'd1" -> "16'd0"  | if (m_async || m_tx) begin if (icnt != 16'hFFFF) icnt <= icnt + 16'd1; end
+random     ss_lane.v:137 "&&" -> "||"  | wire        in_win = (ecnt >= thr) && (ecnt < cell4 + LATEST);
+random     ss_lane.v:396 "==" -> "!="  | wire        e_add = cfg_we && (cfg_off == C_EDAT);
+proof      ss_lane.v:280 "+ 2'd1" -> "- 2'd1"  | 2'b10: begin if (tbn == 2'd0) tb0 <= lput_d; else tb1 <= lput_d; tbn <= tbn + 2'd1; end
+random     ss_lane.v:193 "&&" -> "||"  | if (tx_load_pt && !tx_have && !chk_more && (fend || (!m_async && tx_next))) src_end = acti
+random     ss_core.v:346 "&&" -> "||"  | wire iss = ex && op_pin;
+proof      ss_lane.v:404 "!=" -> "=="  | wire fl_start = (width != 6'd0) && !flushing &&
+random     ss_core.v:449 "" -> "!"  | if (h_stop[g]) av[g] <= 1'b0;             // a stopped thread moves no pin afterwards
+proof      ss_lane.v:431 " ^ " -> " | "  | pe <= pe ^ flip;
+SURVIVED   ss_core.v:267 "16'd0" -> "16'd1"  | gq = 16'd0;
+93/100 faults caught (from 1281 possible); by {'proof': 22, 'random': 53, 'test_host': 11, 'test_proto:uart': 2, None: 7, 'lint': 2, 'test_eth:port': 1, 'test_more:uart_lane': 1, 'test_eth:rewrite': 1}

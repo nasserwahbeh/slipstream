@@ -23,14 +23,17 @@ def toggles(rec, pin): return sum(x >> pin & 1 != y >> pin & 1 for x, y in pairw
 def words(p): return [h for w in p.words for h in (w & 0xFFFF, w >> 16)]
 
 
-async def raw_bits(b, bits, then_high=8):
-    """An SPI transfer that may stop after any bit."""
+async def raw_bits(b, bits, then_high=8, early=0):
+    """An SPI transfer that may stop after any bit. early: chip select rises this many clocks after the last rising edge of the clock."""
     b.ui &= ~4
     await b.clk(4)
-    for c in bits:
+    for i, c in enumerate(bits):
         b.ui = b.ui & ~3 | (c == '1') << 1
         await b.clk(4)
         b.ui |= 1
+        if early and i == len(bits) - 1:
+            await b.clk(early)
+            b.ui |= 4
         await b.clk(4)
         b.ui &= ~1
     await b.clk(4)
@@ -136,6 +139,22 @@ async def short_chip_select_pause(dut):
         assert await b.rd(1, 7, 1) == [0xABCD], pause
 
 
+@cocotb.test()
+async def chip_select_rises_early(dut):
+    """Chip select rises 1 to 8 clocks after the last bit of a write is clocked in. The last word still lands, in every space."""
+    b = Bench(dut)
+    await b.up()
+    await b.load('\n.thread 1\nl: pop r0\n push host, r0\n jmp l\n')
+    for early in range(1, 9):
+        for space, address in ((0, 300), (1, 9), (2, 10)):
+            new = [0x1200 | early << 4 | space, 0x2D00 | early << 4 | space]
+            await raw_bits(b, ''.join(f'{x:016b}' for x in [0x8000 | space << 12 | address, *new]), early=early)
+            assert await b.rd(space, address, 2) == new, (early, space)
+        await raw_bits(b, f'{0x8000 | 3 << 12 | 1:016b}{early:016b}', early=early)
+        assert await b.pop(1) == [early]
+    assert not await refused(b)
+
+
 # --------------------------------------------------------------------------------------------- threads and pins
 @cocotb.test()
 async def quiet_reset(dut):
@@ -206,6 +225,62 @@ async def lane_keeps_to_its_mask(dut):
         await b.load(f'\n.thread 0\n cfg l0.mode, 0\n cfg l0.pins, {p}<<4\n cfg l0.per, 6\n cfg l0.mode, 0x41\nx: jmp x\n', mask=[0x0100, 0, 0, 0])
         await b.clk(60)
         assert b.uo >> 2 == 0 and int(dut.uio_oe.value) == 0, p
+
+
+CONDITIONS = ['jrx0', 'jrx1', 'jact0', 'jact1', 'jtx0', 'jtx1']
+READS = [f'l{n}.{r}' for n in (0, 1) for r in ('stat', 'ipos', 'opos', 'rl', 'rh', 'sl', 'sh')]
+
+
+def ask(name, at):
+    """Everything a lane can tell a program: the jump conditions as bits of one word, then its registers, stored from address `at`."""
+    jumps = ''.join(f' {c} {name}y{i}\n jmp {name}n{i}\n{name}y{i}: or r1, {1 << i}\n{name}n{i}: nop\n' for i, c in enumerate(CONDITIONS))
+    reads = ''.join(f' get r2, {r}\n st [r6+{at + 1 + i}], r2\n' for i, r in enumerate(READS))
+    return f' mov r1, 0\n{jumps} st [r6+{at}], r1\n{reads}'
+
+
+@cocotb.test()
+async def lanes_answer_only_their_owner(dut):
+    """Thread 0 owns both lanes, thread 2 none. Both ask for all a lane can tell, before the lanes are used and while each has a frame
+    in progress, a byte received and room for the next. Thread 2 learns nothing, waits for nothing and changes nothing."""
+    b = Bench(dut)
+    await b.up()
+    lane = lambda n: f' cfg l{n}.pins, {8 + n}<<4\n cfg l{n}.per, 60\n cfg l{n}.mode, 0x73|8<<10\n lput {n}, r5\n lput {n}, r5\n'
+    await b.load(f"""
+.thread 0
+        mov r6, 0
+        mov r5, 0xA5
+{ask('a', 0)}
+        push t2, r0
+{lane(0)}{lane(1)}
+one:    jrx1 two
+        jmp one
+two:    push t2, r0
+{ask('b', 16)}
+        push host, r0
+        halt
+.thread 2
+        mov r6, 0
+        mov r5, 0xFF
+        pop r0
+{ask('c', 32)}
+        pop r0
+{ask('d', 48)}
+        lget r3, 0
+        st [r6+63], r3
+        lget r3, 1
+        st [r6+64], r3
+{' lput 0, r5' + chr(10)}{' lput 1, r5' + chr(10)}{' lput 0, r5' + chr(10)}{' lput 1, r5' + chr(10)}
+        push host, r0
+        halt
+""")
+    b.rec = []
+    await b.pop(2)
+    await b.clk(1500)
+    m = await b.rd(1, 0, 65)
+    assert m[0] == 0b110000 and m[16] == 0b111111, [bin(m[0]), bin(m[16])]
+    assert m[17] & 1 and m[24] & 1 and m[18] >= 8 and m[25] >= 8                   # active, and at least a byte in
+    assert m[32:63] == [0] * 31 and m[63:65] == [0x8000] * 2, [hex(x) for x in m[32:65]]
+    for pin in (8, 9): assert [c for c, *_ in uart_decode([x >> pin & 1 for x in b.rec], bit=60)] == [0xA5] * 2
 
 
 # ------------------------------------------------------------------------------------------- lanes, in passing

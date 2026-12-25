@@ -12,5 +12,6 @@ check "assembler against an independent encoder" python test/asm_fuzz.py
 check "random programs and host traffic: model against RTL" python test/cosim/cosim.py "${SEEDS:-400}" 4000
 check "random frames through a lane" test/lane/run.sh "${FRAMES:-1500}"
 check "tests at the pins" test/run.sh all
+if [ -d "$SIGROKDECODE_DIR" ]; then check "second draw, read by sigrok" test/run.sh trial; else echo "== second draw: skipped, see trial/judge.py for what it needs"; fi
 [ $rc = 0 ] && echo "ALL CHECKS PASSED" || echo "SOMETHING FAILED"
 exit $rc
