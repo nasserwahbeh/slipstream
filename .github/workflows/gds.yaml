@@ -4,6 +4,11 @@ on:
   push:
   workflow_dispatch:
 
+# A newer push replaces a run that is still going: one full layout takes hours.
+concurrency:
+  group: gds-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gds:
     runs-on: ubuntu-26.04
@@ -38,6 +43,8 @@ jobs:
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
   viewer:
+    # GitHub Pages is not available to private repositories on the free plan, so this job waits until the repo is public
+    if: ${{ !github.event.repository.private }}
     needs: gds
     runs-on: ubuntu-26.04
     permissions:
