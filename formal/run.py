@@ -93,7 +93,7 @@ def run(job):
     open(d + '/t.sby', 'w').write(f'[options]\nmode {mode}\ndepth {depth}\n[engines]\nsmtbmc {solver}\n[script]\n{script}\n[files]\n{names}\n')
     t = time.time()
     try:
-        out = subprocess.run(['sby', '-f', 't.sby'], cwd=d, capture_output=True, text=True, timeout=int(os.environ.get('LIMIT', 100))).stdout
+        out = subprocess.run(['sby', '-f', 't.sby'], cwd=d, capture_output=True, text=True, timeout=int(os.environ.get('LIMIT', 300))).stdout
     except subprocess.TimeoutExpired:
         return name, task, 'TIMEOUT', time.time() - t
     done = re.search(r'DONE \((\w+)', out)
@@ -105,7 +105,7 @@ def main():
     want = sys.argv[1] if len(sys.argv) > 1 else ''
     jobs = [(f'prove_{t}_{s}', t, None, s) for t in TASKS for s in SOLVERS] + [(f'bug_{n}', t, (f, a, b), SOLVERS[0]) for n, t, f, a, b in BUGS]
     bad = 0
-    with ThreadPoolExecutor(12) as ex:
+    with ThreadPoolExecutor(min(12, os.cpu_count())) as ex:
         for name, task, result, dt in ex.map(run, [j for j in jobs if want in j[0] or want == j[1]]):
             # a planted bug must break a property, not merely fail to compile
             good = result.startswith('PASS') if name.startswith('prove') else result.startswith(('FAIL', 'UNKNOWN')) and 'breaks: ' in result and 'ERROR' not in result

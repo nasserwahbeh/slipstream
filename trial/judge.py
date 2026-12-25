@@ -27,4 +27,4 @@ def sigrok(record, decoder, wires, rows, options=None, every=1, slower=1):
         r = subprocess.run([os.environ.get('SIGROK_CLI', 'sigrok-cli'), '-i', f.name, '-I', f'binary:numchannels=8:samplerate={rate}',
                             '-P', spec, '-A', f'{decoder}={":".join(rows)}'], capture_output=True, text=True)
     assert r.returncode == 0 and not r.stderr.strip(), r.stderr
-    return [line.split(': ', 1)[1].strip().strip('"') for line in r.stdout.splitlines()]
+    return [line.split(': ', 1)[1] for line in r.stdout.splitlines()]

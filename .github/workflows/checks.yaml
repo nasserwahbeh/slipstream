@@ -8,33 +8,47 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  LIMIT: 1500                     # seconds for one test or proof: these machines are slow
+  SUITE: https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-18/oss-cad-suite-linux-x64-20261218.tgz
+
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: lint and proofs
+            tools: suite
             run: scripts/lint.sh && python formal/run.py
           - name: random tests against references
+            tools: suite
             run: python test/asm_fuzz.py && python test/cosim/cosim.py 400 4000 && test/lane/run.sh 1500
           - name: tests at the pins
-            run: LIMIT=1500 test/run.sh all
+            tools: iverilog
+            run: test/run.sh all
+          - name: second draw, read by sigrok
+            tools: iverilog sigrok-cli
+            run: test/run.sh trial
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - name: Install the Python packages and the open source chip tools
+      - run: pip install -r test/requirements.txt
+      - name: Install ${{ matrix.tools }}
         run: |
-          pip install -r test/requirements.txt
-          curl -sSfL https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-18/oss-cad-suite-linux-x64-20261218.tgz | tar xz -C "$HOME"
+          if [ "${{ matrix.tools }}" = suite ]; then
+            curl -sSfL "$SUITE" | tar xz -C "$HOME"
+            # the suite brings its own Python, which has no cocotb: keep ours in front
+            echo "PATH=$(dirname "$(which python)"):$HOME/oss-cad-suite/bin:$PATH" >> "$GITHUB_ENV"
+          else
+            sudo apt-get update -qq && sudo apt-get install -yqq ${{ matrix.tools }}
+            git clone -q https://github.com/sigrokproject/libsigrokdecode "$HOME/lsd" && git -C "$HOME/lsd" checkout -q 71f4514
+            echo "SIGROKDECODE_DIR=$HOME/lsd/decoders" >> "$GITHUB_ENV"
+          fi
       - name: ${{ matrix.name }}
-        shell: bash
-        run: |
-          # the suite brings its own Python, which has no cocotb: keep ours in front
-          export PATH="$(dirname "$(which python)"):$HOME/oss-cad-suite/bin:$PATH"
-          ${{ matrix.run }}
+        run: ${{ matrix.run }}

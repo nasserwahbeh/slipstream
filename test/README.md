@@ -3,11 +3,12 @@
 | Command | What it does | Time on 16 cores |
 |---|---|---|
 | `scripts/check_all.sh` | All of the checks below, and lint | 4 min |
-| `python formal/run.py` | 5 proofs with two solvers each, 31 planted bugs that must break them | 20 s |
+| `python formal/run.py` | 5 proofs with two solvers each, 37 planted bugs that must break them | 20 s |
 | `python test/cosim/cosim.py 400 4000` | Random programs and host traffic, model against RTL on every clock | 25 s |
 | `test/lane/run.sh 1500` | Random frames through one lane, against a reference | 25 s |
 | `python test/asm_fuzz.py` | The assembler against a second encoder, and faulty programs it must refuse | 5 s |
 | `test/run.sh all` | Firmware on the whole chip, judged at the pins | 2 min |
+| `test/run.sh trial` | The [second draw](../trial/): protocols judged by sigrok's own decoders | 2 min |
 | `python test/mutate.py 100 41` | 100 random faults in the RTL: how many do the checks notice? | 10 min |
 
 One test: `test/run.sh test_eth:rewrite`. The Tiny Tapeout workflows run `make` here, which uses the short list in `test.py`.
