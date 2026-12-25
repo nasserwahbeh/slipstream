@@ -1,5 +1,5 @@
 name: checks
-# Every check of docs/VERIFICATION.md except the layout, which the gds workflow makes
+# The checks of docs/VERIFICATION.md. Not here: fault injection, and the tests on the final gates, which the gds workflow runs.
 on:
   push:
   workflow_dispatch:
@@ -11,6 +11,7 @@ concurrency:
 env:
   LIMIT: 1500                     # seconds for one test or proof: these machines are slow
   SUITE: https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-18/oss-cad-suite-linux-x64-20261218.tgz
+  CELLS: https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
 
 jobs:
   check:
@@ -26,6 +27,9 @@ jobs:
           - name: random tests against references
             tools: suite
             run: python test/asm_fuzz.py && python test/cosim/cosim.py 400 4000 && test/lane/run.sh 1500
+          - name: final gates equal to the source
+            tools: suite
+            run: curl -sSfL "$CELLS" -o cells.lib && LIB=cells.lib scripts/same_circuit.sh gds/netlist.v.gz 4
           - name: tests at the pins
             tools: iverilog
             run: test/run.sh all
