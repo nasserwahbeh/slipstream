@@ -1,0 +1,101 @@
+random     ss_core.v:402 "||" -> "&&"  | wire pload = ploadc || (evt[g][5] && (ee[g] || (evt[g][6] && ne[g])));
+random     ss_core.v:303 "&&" -> "||"  | J_TX1:    cond = own1 && lp_rdy[1];
+random     ss_lane.v:232 "!" -> ""  | if (!m_async || (sidx != 4'd0 && sidx <= m_db)) begin
+random     ss_lane.v:337 "2'd1" -> "2'd0"  | if (tap_pop) tq_r <= tq_r + 2'd1;
+random     ss_core.v:433 "||" -> "&&"  | if ((ee[g] && ep[g] && !use_e[g]) || (ne[g] && np[g] && !use_n[g])) f_ovr[g] <= 1'b1;
+SURVIVED   ss_host.v:85 "16'd0" -> "16'd1"  | default: rdq <= 16'd0;
+proof      ss_lane.v:362 "" -> "!"  | if (pop)  rp <= (rp == DEPTH - 6'd1) ? 6'd0 : rp + 6'd1;
+test_host  ss_host.v:71 "&&" -> "||"  | im_rd <= im_ack && !im_we; dm_rd <= dm_ack && !dm_we;
+lint       ss_lane.v:280 "" -> "!"  | 2'b10: begin if (tbn == 2'd0) tb0 <= lput_d; else tb1 <= lput_d; tbn <= tbn + 2'd1; end
+random     ss_core.v:426 "||" -> "&&"  | np[g] <= ((np[g] || ne[g]) && !use_n[g]) || (np[g] && ne[g]);
+SURVIVED   ss_host.v:57 "16'd0" -> "16'd1"  | default: rr = 16'd0;
+random     ss_lane.v:171 "&&" -> "||"  | wire tx_tick = m_tx && m_en && on && tmr0;
+SURVIVED   ss_lane.v:511 "!" -> ""  | assign aval = gated ? (!ov && en) ^ mode[8] : en;
+random     ss_lane.v:197 "&&" -> "||"  | src_end = on && decide && !got;
+random     ss_core.v:48 "4'd13" -> "4'd12"  | OP_ST = 4'd8, OP_PUSH = 4'd9, OP_POP = 4'd10, OP_LPUT = 4'd11, OP_LGET = 4'd12, OP_CFG = 4
+random     ss_lane.v:259 "16'd4" -> "16'd5"  | got <= 1'b1; gbit <= x; icnt <= icnt + 16'd4 - pull[15:0];
+random     ss_lane.v:235 "6'd1" -> "6'd0"  | if (tx_chk && chk_left != 6'd0) chk_left <= chk_left - 6'd1;
+test_eth:port ss_core.v:190 "&&" -> "||"  | wire lget_go = ex && op_lget && lown_s;
+proof      ss_lane.v:361 "6'd1" -> "6'd0"  | if (push) wp <= (wp == DEPTH - 6'd1) ? 6'd0 : wp + 6'd1;
+proof      ss_lane.v:413 " ^ " -> " | "  | wire ob = b ^ flip;
+test_host  ss_host.v:76 "<= " -> "<= ~"  | if (dm_rd) rdq <= dm_q;
+test_host  ss_host.v:116 "5'd8" -> "5'd9"  | 5'd8, 5'd9, 5'd10, 5'd11: mask[14*ad[1:0] +: 14] <= sn[13:0];
+proof      ss_lane.v:475 "&&" -> "||"  | wire early  = pop_cov && paid && !flushing;                                  // the correc
+proof      ss_lane.v:474 "!=" -> "=="  | wire unpaid = frame_done && (S != 32'd0);
+test_host  ss_host.v:134 "5'd0" -> "5'd1"  | if (n == 5'd0) begin cdat <= ndat; miso <= rdq[15]; so <= {rdq[14:0], 1'b0}; end
+random     ss_lane.v:294 "&&" -> "||"  | wire       in_cov = sy_v && (in_k == K_COV);
+random     ss_core.v:519 "+ 2'd1" -> "- 2'd1"  | else if (hpush_go) begin q[{h_push_t, qw[h_push_t]}] <= h_push_d; qw[h_push_t] <= qw[h_pus
+proof      ss_lane.v:355 "" -> "!"  | else if (push) fm[wp] <= {in_k, sy_b};
+random     ss_lane.v:457 "1'b1" -> "1'b0"  | if (ends) ended <= 1'b1;
+random     ss_lane.v:161 "||" -> "&&"  | wire       cov_now = sof || (sofr[15:8] == 8'd0);
+proof      ss_core.v:465 "&&" -> "||"  | if (a_oa[k] != A_NONE && mk16[16*k + {28'd0, a_pa[k]}]) begin
+random     ss_core.v:328 "1'b0" -> "1'b1"  | we = 1'b0; wa = xi[27:25]; wd = ar;
+random     ss_lane.v:328 "+ 14'd1" -> "- 14'd1"  | ipos <= (fresh ? 14'd0 : ipos) + 14'd1;
+test_host  ss_host.v:127 "&&" -> "||"  | if (st == DATA && cdat && n == 5'd0) pop <= 1'b1;
+random     ss_lane.v:270 "+ 4'd1" -> "- 4'd1"  | tmr <= per_n; tfrac <= fsum[7:0]; sidx <= sidx + 4'd1;
+random     ss_lane.v:293 "==" -> "!="  | wire [1:0] in_k = (sy_k == K_COV && !cov_now) ? K_FRM : sy_k;
+random     ss_lane.v:167 "4'd7" -> "4'd6"  | wire tx_bit_end = m_async ? (sidx == idx_stop) : (sidx == 4'd7 || (tx_chk && chk_left == 6
+random     ss_lane.v:458 "16'd1" -> "16'd0"  | if (fc != 16'hFFFF) fc <= fc + 16'd1;
+proof      ss_lane.v:412 "&&" -> "||"  | fl ? (S[31] ^ (m_tx && m_cinv)) : (!m_tx && e_bit);
+random     ss_lane.v:219 "" -> "!"  | if (m_async || m_tx) begin if (icnt != 16'hFFFF) icnt <= icnt + 16'd1; end
+SURVIVED   ss_core.v:189 "&&" -> "||"  | wire lput_go = ex && op_lput && lown_s;
+random     ss_lane.v:180 "!" -> ""  | if (m_en && !ended) begin
+proof      ss_host.v:138 "" -> "!"  | if (lane_alarm[0]) alarm[0] <= 1'b1;         // last, so that an alarm in the clock of a c
+random     ss_lane.v:242 "&&" -> "||"  | else if (tx_take_chk && !(tx_chk && chk_left == 6'd1 && tx_next && !m_async)) begin
+test_host  ss_host.v:73 "" -> "!"  | if (dm_ack) dm_req <= 0;
+lint       ss_lane.v:494 "4'd0" -> "4'd1"  | 4'd0: get_d = {9'b0, f_early, f_under, f_lock, f_dirty, f_ovf, f_late, act};
+random     ss_core.v:284 "- 8'd1" -> "+ 8'd1"  | wire [7:0] lcm = lc[t] - 8'd1;
+proof      ss_lane.v:446 "&&" -> "||"  | assign frame_done = active && ended && (fill == 6'd0) && !sy_v && (fc >= fin);
+random     ss_lane.v:249 "<= " -> "<= ~"  | if (edg) begin on <= 1'b1; good <= 3'd0; icnt <= e0; got <= 1'b0; end
+random     ss_core.v:153 "==" -> "!="  | wire inA = (actA == A_IN), inB = (actB == A_IN);
+random     ss_lane.v:200 "4'd0" -> "4'd1"  | src_v = !(sidx == 4'd0 && x);
+random     ss_lane.v:406 "==" -> "!="  | (k == K_COV && !m_tx && fvalid && opos == fpos) ||
+random     ss_lane.v:200 "==" -> "!="  | src_v = !(sidx == 4'd0 && x);
+random     ss_core.v:211 "==" -> "!="  | wire ofull = (on == 4'd8);
+random     ss_lane.v:204 "&&" -> "||"  | if (!on && active && brk && x) src_v = 1'b1;
+proof      ss_core.v:499 "1'b1" -> "1'b0"  | if (l_adrv[1] && lm1[l_ap1]) begin pv[l_ap1] = l_av[1]; pe[l_ap1] = 1'b1; end
+test_eth:port ss_core.v:144 "==" -> "!="  | wire op_push = (op == OP_PUSH), op_pop = (op == OP_POP), op_lput = (op == OP_LPUT), op_lge
+random     ss_lane.v:222 "!" -> ""  | if (clr || !m_en) begin
+proof      ss_lane.v:477 "||" -> "&&"  | wire raise  = !m_tx && (unpaid || early || cut);
+random     ss_lane.v:466 "- 16'd1" -> "+ 16'd1"  | if (hc > 16'd1) hc <= hc - 16'd1;
+random     ss_lane.v:308 "||" -> "&&"  | wire       tap_push = m_tap && (tap_byte || tend);
+SURVIVED   ss_core.v:268 "16'd0" -> "16'd1"  | else if (gidx[5:4] == 2'd2) gq = own1 ? lq1 : 16'd0;
+random     ss_core.v:175 "==" -> "!="  | wire own0 = (lown0 == t), own1 = (lown1 == t);
+random     ss_core.v:422 "!=" -> "=="  | else if (per[g] != 16'd0) cnt[g] <= cnt[g] - 16'd1;
+random     ss_core.v:448 "" -> "!"  | if (h_stop[g]) av[g] <= 1'b0;             // a stopped thread moves no pin afterwards
+random     ss_lane.v:326 "" -> "!"  | if (clr) fresh <= 1'b1; else if (in_cov) fresh <= 1'b0;
+random     ss_core.v:65 "<= " -> "<= ~"  | else begin s1 <= pin_i; s2 <= s1; s3 <= s2; end
+SURVIVED   ss_lane.v:254 "&&" -> "||"  | got <= in_win && (good == 3'd3); gbit <= x;
+SURVIVED   ss_lane.v:180 "&&" -> "||"  | if (m_en && !ended) begin
+random     ss_core.v:393 "16'd0" -> "16'd1"  | assign tick[g] = (per[g] != 16'd0) && (cnt[g] == 16'd0);
+random     ss_core.v:216 "&&" -> "||"  | wire push_q = ex && op_push && !pdst[2] && push_ok;
+proof      ss_lane.v:433 "6'd1" -> "6'd0"  | else if (flushing) begin flcnt <= flcnt - 6'd1; if (flcnt == 6'd1) flushing <= 1'b0; end
+random     ss_lane.v:127 "3'd4" -> "3'd5"  | wire        locked = (good == 3'd4);
+random     ss_lane.v:489 "&&" -> "||"  | if (cfg_static && busy) f_lock <= 1'b1;
+proof      ss_lane.v:374 "&&" -> "||"  | wire       starve = m_retime && started && otick && (fill == 6'd0) && !ended;
+proof      ss_lane.v:411 "==" -> "!="  | (k == K_FRM) ? 1'b0 :
+proof      ss_lane.v:362 "+ 6'd1" -> "- 6'd1"  | if (pop)  rp <= (rp == DEPTH - 6'd1) ? 6'd0 : rp + 6'd1;
+random     ss_core.v:366 "==" -> "!="  | if (op_misc && sub == M_LC) lc[t] <= cfg_v[7:0];
+proof      ss_lane.v:477 "||" -> "&&"  | wire raise  = !m_tx && (unpaid || early || cut);
+proof      ss_host.v:74 "" -> "!"  | if (push_ack) begin push <= 0; if (qfull[push_t]) refused <= 1'b1; end   // a thread fille
+random     ss_core.v:432 "" -> "!"  | if (use_t[g] && tp[g]) f_late[g] <= 1'b1;
+random     ss_core.v:397 "==" -> "!="  | (a_sync[g] == ON_N && (ne[g] || np[g])));
+proof      ss_host.v:139 "1'b1" -> "1'b0"  | if (lane_alarm[1]) alarm[1] <= 1'b1;
+random     ss_lane.v:294 "==" -> "!="  | wire       in_cov = sy_v && (in_k == K_COV);
+random     ss_lane.v:407 "!" -> ""  | (k == K_COV && !m_tx && m_tail && ended && cfill == width));
+test_more:flags ss_lane.v:489 "1'b1" -> "1'b0"  | if (cfg_static && busy) f_lock <= 1'b1;
+random     ss_core.v:48 "4'd9" -> "4'd8"  | OP_ST = 4'd8, OP_PUSH = 4'd9, OP_POP = 4'd10, OP_LPUT = 4'd11, OP_LGET = 4'd12, OP_CFG = 4
+proof      ss_core.v:501 "&&" -> "||"  | if (l_adrv[0] && lm0[l_ap0]) begin pv[l_ap0] = l_av[0]; pe[l_ap0] = 1'b1; end
+random     ss_core.v:284 "8'd1" -> "8'd0"  | wire [7:0] lcm = lc[t] - 8'd1;
+random     ss_core.v:280 "==" -> "!="  | wire w_hit = (in16[xi[25:22]] == xi[21]);
+random     ss_core.v:114 "2'd1" -> "2'd0"  | wire [1:0] td = ph + 2'd1;                 // thread reading operands (executes next clock
+random     ss_lane.v:406 "||" -> "&&"  | (k == K_COV && !m_tx && fvalid && opos == fpos) ||
+lint       ss_lane.v:272 "" -> "!"  | if (sidx == idx_stop) brk <= !x;
+random     ss_core.v:131 "<= " -> "<= ~"  | v2 <= im_thr; v3 <= v2; xv <= v3;
+random     ss_lane.v:426 "1'b1" -> "1'b0"  | else if (pop_cov && e_hit) est <= 1'b1;
+random     ss_lane.v:490 "!" -> ""  | if (starve || (src_end && m_tx && !fend)) f_under <= 1'b1;
+lint       ss_lane.v:282 "" -> "!"  | 2'b11: begin if (tbn == 2'd1) tb0 <= lput_d; else begin tb0 <= tb1; tb1 <= lput_d; end end
+random     ss_core.v:395 "||" -> "&&"  | (a_sync[g] == ON_TICK && (tick[g] || tp[g])) ||
+random     ss_core.v:220 "&&" -> "||"  | wire hpush_go = h_push_ack && !qfull[h_push_t];
+proof      ss_host.v:103 "<= " -> "<= ~"  | rad <= ad;
+93/100 faults caught (from 1281 possible); by {'random': 59, None: 7, 'proof': 21, 'test_host': 6, 'lint': 4, 'test_eth:port': 2, 'test_more:flags': 1}

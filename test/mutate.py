@@ -1,41 +1,130 @@
 #!/usr/bin/env python3
-"""Plant random small faults in the RTL and see whether the checks notice. test/mutate.py [count] [seed] [file]
-A fault counts as caught if lint, the proofs, the lock-step comparison or any listed pin-level test fails."""
-import concurrent.futures as cf, os, random, re, shutil, subprocess, sys
-H = os.path.dirname(os.path.abspath(__file__)); R = H + '/..'; W = os.path.expanduser('~/ssmut')
-OPS = [(r'(?<![<>=!&|])&&(?!&)', '||'), (r'\|\|', '&&'), (r'(?<![<>=!])==(?!=)', '!='), (r'!=', '=='), (r"\+ (\d+'d1)\b", r'- \1'), (r"- (\d+'d1)\b", r'+ \1'),
-       (r"(\d+'d)(\d+)", lambda m: m[1] + str(int(m[2]) ^ 1)), (r"1'b0", "1'b1"), (r"1'b1", "1'b0"), (r'(?<=[ (])!(?=[a-z])', ''), (r'(?<=[ (])~(?=[a-z])', ''),
-       (r'>=', '>'), (r' \^ ', ' | '), (r'(?<=if \()(?=[a-z])', '!'), (r'<= (?=[a-z]\w*;)', '<= ~')]
-PIN = {'ss_lane.v': ['test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus', 'test_more:uart_lane', 'test_more:flags', 'test_more:gaps'],
-       'ss_core.v': ['test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:port'], 'ss_host.v': ['test_proto:uart', 'test_eth:port', 'test_host', 'test_more:flags', 'test_more:gaps']}
-def sites(f):
-    s = open(f'{R}/src/{f}', encoding='utf8').read(); end = min([i for i in (s.rfind('`ifdef SS_PROVE_TIMING'), s.find('`ifdef SS_PROVE_CORE\n  // ----')) if i > 0] or [len(s)])
-    out = []
-    for pat, rep in OPS:
-        for m in re.finditer(pat, s[:end]):
-            ln = s.rfind('\n', 0, m.start()) + 1; line = s[ln:s.find('\n', ln)]
-            if '//' in line[:m.start() - ln] or 'rst_n' in line and '!rst_n' in line or 'integer' in line or 'localparam' in line or '_unused' in line: continue
-            out.append((m.start(), m.end(), m.expand(rep) if isinstance(rep, str) else rep(m), s.count('\n', 0, m.start()) + 1, line.strip()))
-    return s, out
-def sh(c, d, t=200):
-    try: return subprocess.run(c, shell=True, cwd=d, capture_output=True, text=True, timeout=t).returncode
-    except subprocess.TimeoutExpired: return 'hang'
-def one(j):
-    i, f, txt, m = j; d = f'{W}/{i}'; shutil.rmtree(d, ignore_errors=True)
-    shutil.copytree(R, d, ignore=shutil.ignore_patterns('build', 'sim_build', 'runs', '.git', 'gds')); a, b, new, ln, line = m
-    open(f'{d}/src/{f}', 'w', encoding='utf8').write(txt[:a] + new + txt[b:]); tag = f'{f}:{ln} "{txt[a:b]}" -> "{new}"  | {line[:90]}'
-    for name, c in ([('lint', 'scripts/lint.sh')] + ([('proof', f'sed -i "s#~/ssformal#~/ssmut/{i}/f#" formal/run.py; python formal/run.py prove_{"lane" if "lane" in f else "core"}')] if f != 'ss_host.v' else [])
-                    + ([('lockstep', 'python test/cosim/cosim.py 16 1500 500')] if f == 'ss_core.v' else []) + [(t, f'LIMIT=150 test/run.sh {t}') for t in PIN[f]]):
-        if sh(c, d) != 0: shutil.rmtree(d, ignore_errors=True); return tag, name
-    shutil.rmtree(d, ignore_errors=True); return tag, None
+# SPDX-License-Identifier: Apache-2.0
+"""Plant random small faults in the RTL and see whether the checks notice.
+
+    test/mutate.py [count] [seed] [file]
+
+Every fault gets a private copy of the repository. The checks run from quick to slow and stop at the first that fails: lint, the
+proofs, random programs or frames against a reference, then the pin tests listed for the file. A fault that passes them all has
+survived: either a check is missing or the fault changes nothing that can be seen, so each survivor is read by hand."""
+import concurrent.futures as cf
+import contextlib
+import os
+import random
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+WORK = os.path.expanduser('~/ssmut')
+FEW_PROOFS = threading.Semaphore(4)                                         # a solver can take a gigabyte
+
+FAULTS = [  # what is replaced, by what
+    (r'(?<![<>=!&|])&&(?!&)', '||'),
+    (r'\|\|', '&&'),
+    (r'(?<![<>=!])==(?!=)', '!='),
+    (r'!=', '=='),
+    (r"\+ (\d+'d1)\b", r'- \1'),
+    (r"- (\d+'d1)\b", r'+ \1'),
+    (r"(\d+'d)(\d+)", lambda m: m[1] + str(int(m[2]) ^ 1)),
+    (r"1'b0", "1'b1"),
+    (r"1'b1", "1'b0"),
+    (r'(?<=[ (])!(?=[a-z])', ''),
+    (r'(?<=[ (])~(?=[a-z])', ''),
+    (r'>=', '>'),
+    (r' \^ ', ' | '),
+    (r'(?<=if \()(?=[a-z])', '!'),
+    (r'<= (?=[a-z]\w*;)', '<= ~'),
+]
+
+PROOFS = {'ss_lane.v': ['lane', 'timing'], 'ss_core.v': ['core'], 'ss_host.v': ['host']}
+RANDOM = {'ss_lane.v': 'test/lane/run.sh 150', 'ss_core.v': 'python test/cosim/cosim.py 16 1500 500'}
+PIN_TESTS = {
+    'ss_lane.v': [
+        'test_eth:rewrite', 'test_eth:tail', 'test_eth:port', 'test_eth:stress', 'test_proto:modbus', 'test_more:uart_lane', 'test_more:flags',
+        'test_more:gaps', 'test_robust:alarm_misplaced', 'test_robust:edit_behind_the_end', 'test_robust:messages_back_to_back',
+        'test_robust:frame_runs_dry', 'test_robust:first_use_of_a_lane',
+    ],
+    'ss_core.v': [
+        'test_proto:uart', 'test_proto:i2c_controller', 'test_proto:spi_target', 'test_eth:rewrite', 'test_eth:port', 'test_more:uart_lane',
+        'test_robust:stop_cancels_armed_action',
+        'test_robust:lane_and_thread_share_a_pin', 'test_robust:lane_keeps_to_its_mask', 'test_robust:quiet_reset', 'test_robust:push_race',
+    ],
+    'ss_host.v': [
+        'test_host', 'test_proto:uart', 'test_eth:port', 'test_more:flags', 'test_more:gaps', 'test_robust:program_write_refused',
+        'test_robust:push_race', 'test_robust:broken_off_transfers', 'test_robust:short_chip_select_pause', 'test_robust:alarm_misplaced',
+        'test_robust:alarm_lane_1', 'test_board:driver',
+    ],
+}  # fmt: skip
+
+
+def places(file):
+    """The source text, and every (start, end, replacement, line number, line) where a fault can be planted."""
+    text = open(f'{REPO}/src/{file}', encoding='utf8').read()
+    proof = [m.span() for m in re.finditer(r'^`ifdef SS_PROVE.*?^`(?:else|endif)', text, re.M | re.S)]      # not part of the chip
+    found = []
+    for pattern, new in FAULTS:
+        for m in re.finditer(pattern, text):
+            start = text.rfind('\n', 0, m.start()) + 1
+            line = text[start : text.find('\n', start)]
+            if any(a <= m.start() < b for a, b in proof) or '//' in line[: m.start() - start]:
+                continue
+            if any(word in line for word in ('!rst_n', 'integer', 'localparam', '_unused')):
+                continue
+            found.append((m.start(), m.end(), m.expand(new) if isinstance(new, str) else new(m), text.count('\n', 0, start) + 1, line.strip()))
+    return text, found
+
+
+def checks(file, copy):
+    yield 'lint', 'scripts/lint.sh'
+    for task in PROOFS[file]:
+        yield 'proof', f'sed -i "s#~/ssformal#{copy}/f#" formal/run.py; python formal/run.py prove_{task}_bitwuzla'
+    if file in RANDOM:
+        yield 'random', RANDOM[file]
+    for test in PIN_TESTS[file]:
+        yield test, f'LIMIT=150 test/run.sh {test}'
+
+
+def passes(name, command, folder):
+    with FEW_PROOFS if name == 'proof' else contextlib.nullcontext():
+        job = subprocess.Popen(command, shell=True, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            return job.wait(timeout=300) == 0
+        except subprocess.TimeoutExpired:
+            os.killpg(job.pid, signal.SIGKILL)                              # with everything it started
+            return False
+
+
+def try_fault(job):
+    number, file, text, (start, end, new, line_number, line) = job
+    copy = f'{WORK}/{number}'
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(REPO, copy, ignore=shutil.ignore_patterns('build', 'sim_build', 'runs', '.git', 'gds'))
+    with open(f'{copy}/src/{file}', 'w', encoding='utf8') as f:
+        f.write(text[:start] + new + text[end:])
+    caught = next((name for name, command in checks(file, copy) if not passes(name, command, copy)), None)
+    shutil.rmtree(copy, ignore_errors=True)
+    return f'{file}:{line_number} "{text[start:end]}" -> "{new}"  | {line[:90]}', caught
+
+
+def main():
+    count, seed = (int(x) for x in (sys.argv[1:3] + ['40', '1'][len(sys.argv[1:3]) :]))
+    possible = []
+    for file in sys.argv[3:] or PIN_TESTS:
+        text, found = places(file)
+        possible += [(file, text, place) for place in found]
+    assert len(possible) > 50, 'found too few places to plant a fault'
+    chosen = random.Random(seed).sample(possible, min(count, len(possible)))
+    by = {}
+    with cf.ThreadPoolExecutor(int(os.environ.get('WORKERS', 12))) as pool:
+        for fault, caught in pool.map(try_fault, [(i, *x) for i, x in enumerate(chosen)]):
+            print(f'{caught or "SURVIVED":10} {fault}', flush=True)
+            by[caught] = by.get(caught, 0) + 1
+    print(f'{len(chosen) - by.get(None, 0)}/{len(chosen)} faults caught (from {len(possible)} possible); by {by}')
+
+
 if __name__ == '__main__':
-    n, seed = (int(x) for x in (sys.argv[1:3] + ['40', '1'][len(sys.argv[1:3]):])); only = sys.argv[3:]
-    rnd = random.Random(seed); pool = [(f, *sites(f)) for f in PIN if not only or f in only]; allm = [(f, t, m) for f, t, ms in pool for m in ms]
-    assert len(allm) > 50, 'found too few places to plant a fault'
-    js = [(i, *x) for i, x in enumerate(rnd.sample(allm, min(n, len(allm))))]; by = {}; live = []
-    with cf.ThreadPoolExecutor(int(os.environ.get("WORKERS", 14))) as ex:
-        for tag, k in ex.map(one, js):
-            print(f'{k or "SURVIVED":10} {tag}', flush=True)
-            by[k] = by.get(k, 0) + 1
-            if k is None: live.append(tag)
-    print(f'{len(js) - len(live)}/{len(js)} faults caught (from {len(allm)} possible); by {by}')
+    main()

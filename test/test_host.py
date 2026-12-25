@@ -13,11 +13,19 @@ async def host(dut):
     await b.wr(2, 4, [1, 2, 3, 511]); await b.wr(2, 8, [0x3FFF, 0x2AAA, 0x1555, 7]); await b.wr(2, 12, [9])
     assert await b.rd(2, 4, 4) == [1, 2, 3, 511] and await b.rd(2, 8, 5) == [0x3FFF, 0x2AAA, 0x1555, 7, 9]
     assert (await b.rd(2, 0)) == [0] and (await b.rd(2, 1))[0] & 15 == 15
+    # everything the specification does not name reads 0 and ignores writes
+    before = await b.rd(2, 0, 20)
+    for space, address, n in ((2, 13, 3), (2, 20, 12), (4, 0, 2), (5, 3, 2), (6, 16, 2), (7, 100, 2)):
+        await b.wr(space, address, [0xFFFF] * n); assert await b.rd(space, address, n) == [0] * n
+    assert await b.rd(2, 0, 20) == before
     # queues: four fit, the fifth is refused and flagged
     for v in (1, 2, 3, 4): await b.wr(3, 2, [v])
     assert (await b.rd(2, 2))[0] == 0b1011_0100 and not (await b.rd(2, 1))[0] >> 12 & 1
     await b.wr(3, 2, [5]); assert (await b.rd(2, 1))[0] >> 12 & 1; await b.wr(2, 1, [0x1000]); assert not (await b.rd(2, 1))[0] >> 12 & 1
     assert await b.rd(3, 0, 2) == [0, (await b.rd(3, 0, 2))[1]]          # empty host queue
+    # one long read takes several entries: header, data, header, data, and an empty header
+    await b.load('\n.thread 0\n mov r0, 1234\n push host, r0\n mov r0, 77\n push host, r0\n halt\n'); await b.clk(80)
+    assert (await b.rd(3, 0, 5)) == [0x8002, 1234, 0x8001, 77, 0]
 
 @cocotb.test()
 async def reload(dut):

@@ -1,10 +1,14 @@
 ; The lane as a hardware UART: 115200 8E1 with a CRC-16 appended, for Modbus. Queue each byte; 0x100 ends the frame.
 ; Thread 1 receives on the other lane, sends every byte to the host and, at the end of a frame, 0x8000 and the remainder.
-.equ GAP 12000
+.equ PER 520                    ; clocks per bit: 520 + 213/256 is 115200 baud at 60 MHz
+.equ FRAC 213
+.equ GAP 12000                  ; a pause this long ends a frame
 .thread 0
+        cfg l0.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l0.mode, 0
         cfg l0.pins, 8<<4               ; uo2
-        cfg l0.per, 520
-        cfg l0.pfrac, 213
+        cfg l0.per, PER
+        cfg l0.pfrac, FRAC
         cfg l0.sof, 0
         cfg l0.polyl, 0
         cfg l0.polyh, 0x8005
@@ -19,9 +23,11 @@ end:    cfg l0.cmd, 1
 w:      jact0 w
         jmp n
 .thread 1
+        cfg l1.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l1.mode, 0
         cfg l1.pins, 8                  ; ui3
-        cfg l1.per, 520
-        cfg l1.pfrac, 213
+        cfg l1.per, PER
+        cfg l1.pfrac, FRAC
         cfg l1.gap, GAP
         cfg l1.polyl, 0
         cfg l1.polyh, 0x8005

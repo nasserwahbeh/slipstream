@@ -64,7 +64,7 @@ raw:    pin.t dp=in(r2), msb
         jz end                  ; SE0
         add r0, 1
         sub r4, 1
-        jnz first
+        jnz raw
         st [r1], r2
         add r1, 1
         mov r4, 16

@@ -1,47 +1,26 @@
-# Sample testbench for a Tiny Tapeout project
+# Tests
 
-This is a sample testbench for a Tiny Tapeout project. It uses [cocotb](https://docs.cocotb.org/en/stable/) to drive the DUT and check the outputs.
-See below to get started or for more information, check the [website](https://tinytapeout.com/hdl/testing/).
+| Command | What it does | Time on 16 cores |
+|---|---|---|
+| `scripts/check_all.sh` | All of the checks below, and lint | 4 min |
+| `python formal/run.py` | 5 proofs with two solvers each, 31 planted bugs that must break them | 20 s |
+| `python test/cosim/cosim.py 400 4000` | Random programs and host traffic, model against RTL on every clock | 25 s |
+| `test/lane/run.sh 1500` | Random frames through one lane, against a reference | 25 s |
+| `python test/asm_fuzz.py` | The assembler against a second encoder, and faulty programs it must refuse | 5 s |
+| `test/run.sh all` | Firmware on the whole chip, judged at the pins | 2 min |
+| `python test/mutate.py 100 41` | 100 random faults in the RTL: how many do the checks notice? | 10 min |
 
-## Setting up
+One test: `test/run.sh test_eth:rewrite`. The Tiny Tapeout workflows run `make` here, which uses the short list in `test.py`.
 
-1. Edit [Makefile](Makefile) and modify `PROJECT_SOURCES` to point to your Verilog files.
-2. Edit [tb.v](tb.v) and replace `tt_um_example` with your module name.
+[docs/VERIFICATION.md](../docs/VERIFICATION.md) says what each check shows and what it does not.
 
-## How to run
-
-To run the RTL simulation:
-
-```sh
-make -B
-```
-
-To run gatelevel simulation, first harden your project and copy `../runs/wokwi/results/final/verilog/gl/{your_module_name}.v` to `gate_level_netlist.v`.
-
-Then run:
-
-```sh
-make -B GATES=yes
-```
-
-If you wish to save the waveform in VCD format instead of FST format, edit tb.v to use `$dumpfile("tb.vcd");` and then run:
-
-```sh
-make -B FST=
-```
-
-This will generate `tb.vcd` instead of `tb.fst`.
-
-## How to view the waveform file
-
-Using GTKWave
-
-```sh
-gtkwave tb.fst tb.gtkw
-```
-
-Using Surfer
-
-```sh
-surfer tb.fst
-```
+| File | Contents |
+|---|---|
+| `bench.py` | SPI host, pads with pull-ups, waveform sources, Manchester decoder. Knows nothing about the chip's insides |
+| `test_eth.py` | Live Ethernet: rewrite, tail mode, send, receive, clock error and jitter |
+| `test_proto.py`, `test_more.py` | The other protocols, lane flags |
+| `test_heldout.py` | Eight protocols drawn after the hardware was frozen, see [heldout/](../heldout/) |
+| `test_robust.py` | Misuse and rare moments: programs that break the promise, aborts, races, broken transfers |
+| `test_host.py`, `test_board.py` | The host port, and the board driver against the simulated chip |
+| `cosim/`, `lane/` | Random tests against references |
+| `sram_model/` | IHP's own SRAM model |

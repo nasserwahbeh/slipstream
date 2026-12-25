@@ -57,9 +57,9 @@ async def usb_ls(dut):
         x = bits_lsb(d); await b.wr(1, 0, pack(x)); await b.push(0, len(x) | want << 15)
     setup = bytes([0x2D, 0, 0x10]); assert crc5(0) == 2                 # SETUP addr 0 endp 0 is 2D 00 10
     d0 = bytes([0xC3]) + bytes([0x80, 6, 0, 1, 0, 0, 0x40, 0]); d0 += crc_usb16(d0[1:])
-    for ppm in (0, 8000, -8000):                                       # devices may be off by 1.5 %
+    for ppm in (0, 15000, -15000):                                     # devices may be off by 1.5 %
         ones = bytes([0x4B]) + b'\xff\xff\xff\x00\x7e\xfc\x12\x01'; ones += crc_usb16(ones[1:])
-        p = UsbPeer(); b.dev = [p]; await send(setup, 0); await b.until(lambda: p.pk, 8000, 'SETUP'); await b.clk(100)
+        p = UsbPeer(ppm=ppm); b.dev = [p]; await send(setup, 0); await b.until(lambda: p.pk, 8000, 'SETUP'); await b.clk(100)
         p.reply = ones; await send(d0, 1); n, r = await b.pop(2)
         assert p.pk == [setup, d0], p.pk
         w = await b.rd(1, 512, (n + 15) // 16); got = to_bytes([x >> 15 - i & 1 for x in w for i in range(16)][8:n])

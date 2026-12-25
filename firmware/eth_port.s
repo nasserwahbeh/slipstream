@@ -2,6 +2,8 @@
 ; Send: host writes the frame (no FCS) at 0, two bytes per word, low byte first, then queues its length to thread 0.
 ; Receive: frames land at 512; the host gets the length in bytes, with bit 15 set if the FCS was bad.
 .thread 0
+        cfg l0.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l0.mode, 0
         cfg l0.pins, 8 | 8<<4 | 9<<8 | 1<<12
         cfg l0.per, 6
         cfg l0.sof, 0xFFAB
@@ -32,6 +34,8 @@ busy:   jact0 busy
 gap:    djnz gap
         jmp send
 .thread 1
+        cfg l1.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l1.mode, 0
         cfg l1.pins, 8
         cfg l1.per, 6
         cfg l1.sof, 0xFFAB

@@ -1,7 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Cycle-accurate reference model of the Slipstream core, written from docs/SPEC.md.
 Lanes are not modelled here: they are checked against independent frame decoders and by proof."""
+from dataclasses import dataclass
+
 M16 = 0xFFFF
+
+
+@dataclass
+class Host:
+    """What the host port asks of the core in one clock. im, dm: (write, address, data). push: (thread, word)."""
+    start: int = 0
+    stop: int = 0
+    irqclr: int = 0
+    pop: int = 0
+    im: tuple = None
+    dm: tuple = None
+    push: tuple = None
 
 
 class Thread:
@@ -33,6 +47,9 @@ class Core:
         s.oq, s.irq = [], 0
         s.entry, s.startmask = entry, run
         s.slots = {}              # thread -> fetched instruction waiting to execute
+        s.imq = s.dmq = None      # last word each memory put out
+        s.used = set()            # shared parts the executing thread uses in this clock
+        s.ack = (0, 0, 0)         # host requests served: program memory, data memory, push
 
     def start(s, m):
         for t in s.th:
@@ -40,9 +57,11 @@ class Core:
                 t.reset(); t.run, t.pc = 1, s.entry[t.n]
                 s.slots.pop(t.n, None)
 
-    def clock(s, pins, start=0):
+    def clock(s, pins, host=Host()):
         """One clock: compute from current state, then commit."""
         th, s2, s3, now = s.th, s.s2, s.s3, s.now
+        full, waiting = [len(q) == 4 for q in s.q], len(s.oq)
+        s.used.clear()
         # events
         tick, ee, ne = [0] * 4, [0] * 4, [0] * 4
         for i, t in enumerate(th):
@@ -105,17 +124,33 @@ class Core:
         for j, u in enumerate(th):
             if newinp[j]: u.inp = newinp[j]
         if fx['iss']: t.arm = fx['iss']
-        s.od = fx['od']
+        od0, s.od = s.od, fx['od']
         # fetch for the thread that executed last clock
         f = (s.ph - 1) & 3
         s.slots.pop(f, None)
-        if th[f].run: s.slots[f] = s.im[th[f].pc]
-        s.fv, s.fe = s.v, s.e
+        ia, da, pa = int(bool(host.im) and not th[f].run), int(bool(host.dm) and 'dm' not in s.used), int(bool(host.push) and 'q' not in s.used)
+        if th[f].run: s.slots[f] = s.imq = s.im[th[f].pc]
+        s.fv, s.fe = s.v & ~od0, s.e & ~(od0 & s.v)
         s.v, s.e = nv, ne_
         s.s3, s.s2, s.s1 = s.s2, s.s1, pins
         s.now = (now + 1) & M16
         s.ph = (s.ph + 1) & 3
-        if start: s.start(start)
+        # host: a memory or queue is served only while no thread uses it
+        if ia:
+            write, a, d = host.im
+            if write: s.im[a] = d
+            else: s.imq = s.im[a]
+        if da:
+            write, a, d = host.dm
+            if write: s.dm[a] = d
+            else: s.dmq = s.dm[a]
+        if pa and not full[host.push[0]]: s.q[host.push[0]].append(host.push[1])
+        if host.pop and waiting: s.oq.pop(0)
+        if host.irqclr and 'irq' not in s.used: s.irq = 0
+        for u in th:
+            if host.stop >> u.n & 1: u.run, u.arm = 0, None
+        s.ack = (ia, da, pa)
+        s.start(host.start)
 
     def _exec(s, t, w, firing, fx, now, s2):
         op = w >> 28
@@ -195,13 +230,18 @@ class Core:
             ad = (R[f(24, 22)] + imm) & 1023
             if not t.ld:
                 t.ld, t.ldv = 1, s.dm[ad]
+                s.dmq = t.ldv
+                s.used.add('dm')
                 return
             t.ld = 0; R[f(27, 25)] = t.ldv
-        elif op == 8: s.dm[(R[f(24, 22)] + imm) & 1023] = R[f(27, 25)]
+        elif op == 8:
+            s.dm[(R[f(24, 22)] + imm) & 1023] = R[f(27, 25)]
+            s.used.add('dm')
         elif op == 9:
             d = f(21, 19)
             q, n = (s.oq, 8) if d & 4 else (s.q[d], 4)
             if len(q) >= n: return
+            if not d & 4: s.used.add('q')
             q.append((t.n, R[f(24, 22)]) if d & 4 else R[f(24, 22)])
         elif op == 10:
             if not s.q[t.n]: return
@@ -224,7 +264,9 @@ class Core:
             sub = f(27, 24)
             if sub == 1: t.run = 0; return
             if sub == 2: fx['pload'][t.n] = True
-            elif sub == 3: s.irq = 1
+            elif sub == 3:
+                s.irq = 1
+                s.used.add('irq')
             elif sub == 4: t.lc = (imm if f(17, 17) else R[f(21, 19)]) & 255
             elif sub == 5: fx['clr'] = True
         else:

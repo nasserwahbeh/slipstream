@@ -15,10 +15,10 @@ def uart_wave(pin, data, t0, par=False, gap=0, bit=1e9 / 115200):
 
 def uart_decode(s, par=False, bit=BIT):
     """Independent receiver: majority of three samples around each bit centre. Returns (byte, parity ok, stop ok)."""
-    out, i, n = [], 1, 10 if not par else 11
+    out, i, n, w = [], 1, 10 if not par else 11, int(bit / 13)
     while i < len(s) - int(n * bit):
         if s[i - 1] and not s[i]:
-            q = [sum(s[int(i + (k + .5) * bit) + d] for d in (-40, 0, 40)) >= 2 for k in range(n)]
+            q = [sum(s[int(i + (k + .5) * bit) + d] for d in (-w, 0, w)) >= 2 for k in range(n)]
             c = sum(q[1 + k] << k for k in range(8))
             out.append((c, (not par) or q[9] == bin(c).count('1') % 2, q[-1])); i += int((n - .6) * bit)
         i += 1
@@ -80,24 +80,34 @@ async def spi_target(dut):
         assert (await b.pop(1)) == [tx] and got == rep, (half, tx, hex(got), hex(rep))
 
 class I2cMem:
-    """Bit-level target with a 256-byte memory, clock stretching and timing checks in ns."""
-    def __init__(s, addr, lim, stretch=0): s.a, s.lim, s.sx = addr, lim, stretch; s.mem = bytearray(range(256)); s.p = (1, 1); s.st = 'idle'; s.t = dict(r=0, f=0, d=0, s=0); s.drv = 1; s.hold = 0; s.m = {}
+    """Bit-level target with a 256-byte memory, clock stretching and timing checks in ns.
+
+    Data must be valid tVD after SCL falls. The standard excuses a device that holds SCL low for longer: then tSU;DAT counts."""
+    def __init__(s, addr, lim, stretch=0): s.a, s.lim, s.sx = addr, lim, stretch; s.mem = bytearray(range(256)); s.p = (1, 1); s.st = 'idle'; s.t = dict(r=0, f=0, d=0, s=0, p=0, chip=0, own=0); s.drv = 1; s.hold = 0; s.m = {}
     def chk(s, k, v): s.m[k] = min(s.m.get(k, 1e9), v); assert v >= s.lim[k], f'{k} {v:.0f} ns < {s.lim[k]}'
     def __call__(s, b):
         sda, scl = b.pads & 1, b.pads >> 1 & 1; pd, pc = s.p; s.p = (sda, scl); n = b.n * TCK; T = s.t
         if scl and pc and sda != pd:
-            if pd: s.st, s.bits, s.byte, s.drv = 'addr', [], 0, 1; (s.chk('tSU;STA', n - T['r']) if T['r'] else 0); T['s'] = n
-            else: s.st = 'idle'; s.drv = 1; s.chk('tSU;STO', n - T['r'])
-        elif sda != pd: T['d'] = n
+            if pd:
+                if T['r']: s.chk('tBUF', n - T['p']) if s.st == 'idle' and T['p'] else s.chk('tSU;STA', n - T['r'])
+                s.st, s.bits, s.byte, s.drv = 'addr', [], 0, 1; T['s'] = n
+            else: s.st = 'idle'; s.drv = 1; s.chk('tSU;STO', n - T['r']); T['p'] = n
+        elif sda != pd:
+            T['d'] = n
+            if n - T['own'] > 2 * TCK: T['chip'] = n                       # the chip moved SDA, not this device
         if scl and not pc:
-            s.chk('tLOW', n - T['f']); s.chk('tSU;DAT', n - T['d']) if T['d'] > T['f'] else 0
+            low = n - T['f']; s.chk('tLOW', low)
+            if T['d'] > T['f']: s.chk('tSU;DAT', n - T['d'])
+            if T['chip'] > T['f']:
+                valid = T['chip'] - T['f']; s.chk('tHD;DAT', valid)
+                if low < 1.3 * s.lim['tLOW']: s.m['tVD'] = max(s.m.get('tVD', 0), valid); assert valid <= s.lim['tVD']
             if T['r'] and s.st != 'idle': s.m['per'] = min(s.m.get('per', 1e9), n - T['r'])
             T['r'] = n
             if s.st != 'idle': s.bits.append(sda)
         if pc and not scl:
             if T['r'] > T['s']: s.chk('tHIGH', n - T['r'])
             else: s.chk('tHD;STA', n - T['s'])
-            T['f'] = n; s.hold = s.sx; s._fall()
+            T['f'] = n; s.hold = s.sx; was = s.drv; s._fall(); T['own'] = n if s.drv != was else T['own']
         if s.hold: s.hold -= 1
         b.ext[0] = 0 if not s.drv else None; b.ext[1] = 0 if s.hold else None
     def _fall(s):
@@ -119,8 +129,8 @@ class I2cMem:
             elif s.byte == 2: s.ptr = s.v
             else: s.mem[s.ptr] = s.v; s.ptr = (s.ptr + 1) & 255
 
-FM = {'tLOW': 1300, 'tHIGH': 600, 'tSU;STA': 600, 'tHD;STA': 600, 'tSU;STO': 600, 'tSU;DAT': 100}
-SM = {'tLOW': 4700, 'tHIGH': 4000, 'tSU;STA': 4700, 'tHD;STA': 4000, 'tSU;STO': 4000, 'tSU;DAT': 250}
+FM = {'tLOW': 1300, 'tHIGH': 600, 'tSU;STA': 600, 'tHD;STA': 600, 'tSU;STO': 600, 'tSU;DAT': 100, 'tHD;DAT': 300, 'tVD': 900, 'tBUF': 1300}
+SM = {'tLOW': 4700, 'tHIGH': 4000, 'tSU;STA': 4700, 'tHD;STA': 4000, 'tSU;STO': 4000, 'tSU;DAT': 250, 'tHD;DAT': 300, 'tVD': 3450, 'tBUF': 4700}
 
 @cocotb.test()
 async def i2c_controller(dut):
@@ -142,7 +152,13 @@ async def i2c_controller(dut):
 @cocotb.test()
 async def i2c_target(dut):
     b = Bench(dut); b.ext.update({0: None, 1: None}); await b.up(); await b.load('i2c_target'); await b.clk(100)
-    q = 37                                       # quarter bit: about 400 kHz
+    seen = dict(scl=1, low=0, fell=0); moved = []
+    def watch(b):                                # how long after SCL falls the chip moves SDA
+        low, scl = I(b.dut.uio_oe.value) & 1, b.pads >> 1 & 1
+        if seen['scl'] and not scl: seen['fell'] = b.n
+        if low != seen['low'] and not scl: moved.append((b.n - seen['fell']) * TCK)
+        seen.update(scl=scl, low=low)
+    b.dev = [watch]; q = 37                                       # quarter bit: about 400 kHz
     async def line(sda=None, scl=None):
         if sda is not None: b.ext[0] = None if sda else 0
         if scl is not None: b.ext[1] = None if scl else 0
@@ -162,7 +178,8 @@ async def i2c_target(dut):
     await start(); assert (await byte(0xA0))[1] == 0; assert (await byte(0x33))[1] == 0
     await start(); assert (await byte(0xA1))[1] == 0           # repeated START
     got = [(await byte(0xFF, ack=int(i == 3)))[0] for i in range(4)]; await stop()
-    assert got == data, (got, data)
+    dut._log.info(f'SDA moves {min(moved):.0f} to {max(moved):.0f} ns after SCL falls, {len(moved)} times')
+    assert got == data and FM['tHD;DAT'] <= min(moved) and max(moved) <= FM['tVD'], (got, data, moved)
 
 def crc16(d):
     c = 0xFFFF

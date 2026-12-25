@@ -3,6 +3,8 @@
 .equ WHERE 20
 .equ VAL 0x5A
 .thread 0
+        cfg l0.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l0.mode, 0
         cfg l0.pins, 8 | 8<<4 | 9<<8 | 1<<12
         cfg l0.per, 6
         cfg l0.sof, 0xFFAB

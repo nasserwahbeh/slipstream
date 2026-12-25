@@ -10,7 +10,9 @@ MISC = dict(nop=0, halt=1, trst=2, irq=3, lc=4, clr=5)
 LREG = dict(mode=0, pins=1, per=2, pfrac=3, gap=4, sof=5, lag=6, polyl=7, polyh=8, width=9, epos=10, edat=11, fpos=12, cmd=13)
 LGET = dict(stat=0, ipos=1, opos=2, rl=3, rh=4, sl=5, sh=6)
 CFG = dict(period=0, frac=1, phase=2, evt=3, od=4)
+LIMIT = dict(frac=255, pfrac=255, evt=127, od=255, lag=47, width=32, pins=0x3FFF, fpos=0x3FFF, cmd=15)   # field sizes, SPEC sections 4 and 5
 GET = dict(now=0, flags=1, etime=2, pins=3, tid=4)
+ILL = 2 << 28                            # fills unused words: a thread that runs off its end stops and sets ILL
 for n in (0, 1):
     CFG.update({f'l{n}.{k}': 16 * (n + 1) + v for k, v in LREG.items()})
     GET.update({f'l{n}.{k}': 16 * (n + 1) + v for k, v in LGET.items()})
@@ -51,13 +53,13 @@ def evaluate(text, names):
         raise AsmError(f'cannot evaluate "{text}"')
     try:
         return go(ast.parse(text.strip(), mode='eval').body)
-    except SyntaxError:
+    except (SyntaxError, ZeroDivisionError):
         raise AsmError(f'cannot parse "{text}"') from None
 
 
 def assemble(src, defs=None):
     names, pins, lines, entry, pc = dict(defs or {}), {}, [], {}, 0
-    labels = {}
+    labels, equs = {}, set()
     for no, raw in enumerate(src.splitlines(), 1):
         s = raw.split(';')[0].strip()
         try:
@@ -71,10 +73,12 @@ def assemble(src, defs=None):
             if s.startswith('.'):
                 w = s.split(None, 2)
                 if w[0] == '.equ':
-                    names.setdefault(w[1], evaluate(w[2], names))      # command-line values win
+                    if w[1] in equs or w[1] in labels: raise AsmError(f'"{w[1]}" defined twice')
+                    equs.add(w[1]); names.setdefault(w[1], evaluate(w[2], names))      # command-line values win
                 elif w[0] == '.pin':
                     if w[2] not in IN and w[2] not in OUT:
                         raise AsmError(f'no pad "{w[2]}"')
+                    if pins.get(w[1], w[2]) != w[2]: raise AsmError(f'pin "{w[1]}" is already {pins[w[1]]}: names are shared by all threads in the file')
                     pins[w[1]] = w[2]
                 elif w[0] == '.thread':
                     t = int(w[1])
@@ -82,7 +86,8 @@ def assemble(src, defs=None):
                         raise AsmError('bad or repeated thread')
                     entry[t] = None                                   # the next instruction, after any .org
                 elif w[0] == '.org':
-                    pc = evaluate(w[1], names)
+                    pc = evaluate(' '.join(w[1:]), names)
+                    if not 0 <= pc < 512: raise AsmError(f'address {pc} is outside 0 to 511')
                 else:
                     raise AsmError(f'unknown directive {w[0]}')
                 continue
@@ -100,7 +105,7 @@ def assemble(src, defs=None):
         raise AsmError('a thread has no instructions')
     if len({l[1] for l in lines}) != len(lines):
         raise AsmError('two instructions share an address')
-    prog = Program([0] * (max((l[1] for l in lines), default=-1) + 1), entry or {0: 0}, labels)
+    prog = Program([ILL] * (max((l[1] for l in lines), default=-1) + 1), entry or {0: 0}, labels)
     for no, pc, s, raw in lines:
         try:
             w = _encode(s, pc, env, pins, labels)
@@ -133,6 +138,12 @@ def _encode(s, pc, env, pins, labels):
             raise AsmError(f'{v} does not fit in {bits} bits')
         return v & ((1 << bits) - 1)
 
+    def target(x):
+        v = evaluate(x, env)
+        if not 0 <= v < 512:
+            raise AsmError(f'address {v} is outside 0 to 511')
+        return v
+
     def pad(x, table, what):
         x = pins.get(x, x)
         if x not in table:
@@ -153,7 +164,7 @@ def _encode(s, pc, env, pins, labels):
             elif x == 'sh': sh = 1
             elif x == 'phase': w |= 1 << 6
             elif x.startswith('loop'):
-                t = x.split()[1]
+                t = x.split(None, 1)[1]
                 off = pc - (labels[t] if t in labels else evaluate(t, env))
                 if not 0 <= off <= 7:
                     raise AsmError('loop target must be 0 to 7 words back')
@@ -191,15 +202,17 @@ def _encode(s, pc, env, pins, labels):
             a = a * 2
         count(2)
         w = 3 << 28 | reg(a[0]) << 25 | ALU[op] << 18
+        if op in ('shl', 'shr') and not isreg(a[1]) and not 0 <= evaluate(a[1], env) < 16:
+            raise AsmError('shift by 0 to 15 only')
         return w | (reg(a[1]) << 22 if isreg(a[1]) else 1 << 17 | imm(a[1]))
     if op in JMP:
         count(1)
-        return 4 << 28 | JMP[op] << 24 | imm(a[0], 9)
+        return 4 << 28 | JMP[op] << 24 | target(a[0])
     if op in ('jhi', 'jlo'):
         count(2)
-        return 4 << 28 | (5 if op == 'jhi' else 6) << 24 | pad(a[0], IN, 'input') << 16 | imm(a[1], 9)
+        return 4 << 28 | (5 if op == 'jhi' else 6) << 24 | pad(a[0], IN, 'input') << 16 | target(a[1])
     if op == 'jal':
-        count(2); return 5 << 28 | reg(a[0]) << 25 | imm(a[1], 9)
+        count(2); return 5 << 28 | reg(a[0]) << 25 | target(a[1])
     if op == 'jr':
         count(1); return 6 << 28 | reg(a[0]) << 22
     if op in ('ld', 'st'):
@@ -219,6 +232,9 @@ def _encode(s, pc, env, pins, labels):
         count(2); return 12 << 28 | reg(a[0]) << 25 | imm(a[1], 1) << 21
     if op == 'cfg':
         count(2)
+        top = LIMIT.get(a[0].split('.')[-1])
+        if top and not isreg(a[1]) and not 0 <= evaluate(a[1], env) <= top:
+            raise AsmError(f'{a[0]} takes 0 to {top}')
         return 13 << 28 | CFG[a[0]] << 22 | (reg(a[1]) << 19 if isreg(a[1]) else 1 << 17 | imm(a[1]))
     if op == 'get':
         count(2); return 14 << 28 | reg(a[0]) << 25 | GET[a[1]] << 19

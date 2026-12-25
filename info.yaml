@@ -3,7 +3,7 @@ project:
   title:        "Slipstream"      # Project title
   author:       "Nasser Wahbeh"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Programmable protocol engine that can rewrite live traffic and keep its checksum honest"      # One line description of what your project does
+  description:  "Programmable protocol chip that changes messages as they pass, and raises an alarm if a program spoils one"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
 
@@ -39,7 +39,7 @@ pinout:
 
   # Outputs
   uo[0]: "SPI MISO"
-  uo[1]: "IRQ"
+  uo[1]: "IRQ or alarm"
   uo[2]: "out8"
   uo[3]: "out9"
   uo[4]: "out10"

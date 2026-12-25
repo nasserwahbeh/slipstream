@@ -9,12 +9,17 @@ def frame(payload, port=5000):
     return b + zlib.crc32(b).to_bytes(4, 'little')
 fcs_ok = lambda f: len(f) > 4 and zlib.crc32(f[:-4]).to_bytes(4, 'little') == f[-4:]
 
-async def play(b, frames, out=8, ppm=0, jitter=0, seed=1):
+def pair_ok(rec, frames):
+    """uo2 and uo3 drive a line pair: opposite while a frame is sent, both low between frames."""
+    p = [x >> 8 & 3 for x in rec]; busy = [i for i in range(1, len(p)) if bool(p[i]) != bool(p[i - 1])]
+    return 3 not in p and {1, 2} <= set(p) and len(busy) == 2 * frames
+
+async def play(b, frames, out=8, ppm=0, jitter=0, seed=1, gaps=None):
     """Send frames into ui3, return (frames seen on uo2, sample index where each input began)."""
     R = random.Random(seed); t = b.n * TCK + 3000; edges, starts = [], []
-    for f in frames:
+    for f, gap in zip(frames, gaps or [9600] * len(frames)):
         starts.append(t); e = manchester_edges(bits_lsb(PRE + f), t, 100 * (1 + ppm * 1e-6))
-        edges += [(x + R.uniform(-jitter, jitter), v) for x, v in e]; t += len(PRE + f) * 800 + 9600
+        edges += [(x + R.uniform(-jitter, jitter), v) for x, v in e]; t += len(PRE + f) * 800 + gap
     b.dev.append(Wave(8, edges)); b.rec = []; n0 = b.n
     await b.clk(int((t - n0 * TCK) / TCK) + 400)
     b.dev.pop(); s = [x >> out & 1 for x in b.rec]
@@ -30,6 +35,7 @@ async def rewrite(dut):
     sent = [good, other, bytes(bad), frame(pay(12))]
     got, s, n0, st = await play(b, sent)
     assert len(got) == 4, [len(g) for g in got]
+    assert pair_ok(b.rec, 4)
     want = lambda f: f[:50] + b'\xde\xad\xbe\xef' + f[54:]
     for i, (g, f) in enumerate(zip(got, sent)):
         dut._log.info(f'frame {i}: {len(f)} bytes, FCS in {fcs_ok(f)} out {fcs_ok(g)}')
@@ -42,7 +48,24 @@ async def rewrite(dut):
     best = max(range(0, 60), key=lambda d: sum(inp[i] == s[i + d] for i in range(lo, hi)))
     dut._log.info(f'delay through the chip: {best} clocks = {best * TCK:.0f} ns = {best * TCK / 100:.2f} bit times')
     assert best * TCK < 250
-    dut._log.info(f'host sees status {await b.pop(4)}')
+    assert await b.pop(4) == [0] * 4 and (await b.rd(2, 1))[0] >> 13 == 0              # no flags, no alarm
+
+@cocotb.test()
+async def link(dut):
+    """A quiet line gets link pulses of 100 ns. Frames that begin before, during or after a pulse are edited and arrive valid."""
+    b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_rewrite', QUIET=150)
+    def pulses(rec):
+        p = [x >> 8 & 3 for x in rec]; up = [i for i in range(1, len(p)) if p[i] == 1 and p[i - 1] == 0]
+        return [i for i in up if p[i:i + 7] == [1] * 6 + [0]]
+    b.rec = []; await b.clk(12000); quiet = pulses(b.rec); every = {y - x for x, y in zip(quiet, quiet[1:])}
+    assert {x >> 8 & 3 for x in b.rec} == {0, 1} and sum(x >> 8 & 1 for x in b.rec) == 6 * len(quiet)
+    dut._log.info(f'link pulses every {every} clocks with QUIET = 150'); assert len(every) == 1 and 2400 <= min(every) < 2450
+    R = random.Random(2); f = [frame(bytes(R.randrange(256) for _ in range(18))) for _ in range(40)]
+    got, _, n0, st = await play(b, f[:1], gaps=[60000]); end = st[0] / TCK - n0 + len(PRE + f[0]) * 48
+    due = min(i for i in pulses(b.rec) if i > end) - end                     # clocks from the end of a frame to the next pulse
+    got, *_ = await play(b, f, gaps=[due * TCK - 1800 + 75 * i for i in range(40)])     # from 1.8 us before it to 1.1 us after
+    good = [g[50:54] == b'\xde\xad\xbe\xef' and fcs_ok(g) and g[:50] + g[54:-4] == s[:50] + s[54:-4] for g, s in zip(got, f)]
+    assert len(got) == 40 and all(good), good
 
 @cocotb.test()
 async def stress(dut):
@@ -65,6 +88,7 @@ async def tail(dut):
         got, *_ = await play(b, sent, ppm=ppm, jitter=8, seed=5)
         assert [len(g) for g in got] == [len(s) for s in sent] and [fcs_ok(g) for g in got] == [True, True, False]
         for g, s in zip(got, sent): assert g[:-4] == s[:20] + b'\x5a' + s[21:-4]
+    assert (await b.rd(2, 1))[0] >> 13 == 0
 
 @cocotb.test()
 async def port(dut):
@@ -72,7 +96,7 @@ async def port(dut):
     b = Bench(dut); b.ext[8] = 1; await b.up(); await b.load('eth_port', lown=0b0100)
     f = frame(b'Slipstream sends this frame by itself.!')[:-4]; w = [f[i] | (f[i + 1] if i + 1 < len(f) else 0) << 8 for i in range(0, len(f), 2)]
     await b.wr(1, 0, w); b.rec = []; await b.push(0, len(f)); await b.clk(6500)
-    got = to_bytes(after_sfd(decode_manchester([x >> 8 & 1 for x in b.rec])[0]))
+    assert pair_ok(b.rec, 1); got = to_bytes(after_sfd(decode_manchester([x >> 8 & 1 for x in b.rec])[0]))
     assert got[:-4] == f and fcs_ok(got); p = Ether(got[:-4]); assert p[UDP].dport == 5000 and bytes(p[Raw]).startswith(b'Slipstream')
     for n, flip in ((61, 0), (64, 1)):
         x = bytearray(frame(bytes(range(n)))); x[40] ^= flip; await play(b, [bytes(x)], ppm=100, jitter=8)

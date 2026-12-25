@@ -7,6 +7,8 @@
 .equ TXP 8              ; uo2
 .equ GAP 45000          ; 750 us of silence ends a frame
 .thread 0
+        cfg l0.cmd, 10          ; drop whatever the lane was doing, clear its flags
+        cfg l0.mode, 0
         cfg l0.pins, RXP | TXP<<4
         cfg l0.per, 520
         cfg l0.pfrac, 213
