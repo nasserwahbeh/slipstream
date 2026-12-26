@@ -79,7 +79,7 @@ The final layout, gate netlist and precheck results are in [gds/](gds/).
 | [Physical design](docs/PHYSICAL.md) | Layout, timing, power |
 | [FPGA build](fpga/README.md) | The same chip on a Lattice board at 60 MHz, next to a judge that checks every bit. Ready to load, not yet tried on a board |
 | [Journal](docs/JOURNAL.md) | What went wrong and what changed |
-| [AI use](docs/AI.md) | What AI did, and the steps taken against its mistakes |
+| [AI use](docs/AI.md) | How AI was used, and the steps taken against mistakes |
 
 `scripts/check_all.sh` runs the proofs, the random tests and the tests at the pins in about seven minutes with 32 threads (Linux, with the setup above and, last in the PATH, the `bin` folder of [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)).
 

@@ -2,7 +2,7 @@
 
 **Change a message while it is still passing through the chip, and correct its checksum on the way.**
 
-Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it rewrites chosen bytes of a frame while the frame passes, two bit times behind the input, and corrects the checksum at its end. An AI agent did most of the work, including RTL, proofs and tests ([AI.md](AI.md)).
+Slipstream is a programmable protocol chip for the Jane Street protocol emulator competition (Tiny Tapeout, IHP 130 nm CMOS5L, 8x4 tiles). It speaks UART, SPI, I2C and others from firmware. What sets it apart is what it can do *between* two devices: at 10 Mbit/s Ethernet speed it rewrites chosen bytes of a frame while the frame passes, two bit times behind the input, and corrects the checksum at its end. AI tools were used throughout, for the architecture, RTL, firmware, proofs, tests and documents; [AI.md](AI.md) says how their work was checked.
 
 ![A frame rewritten in flight](img/rewrite.svg)
 
